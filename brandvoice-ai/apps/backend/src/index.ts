@@ -17,6 +17,7 @@ import consistencyRoutes from './routes/consistency.routes';
 import memoryRoutes from './routes/memory.routes';
 import campaignRoutes from './routes/campaign.routes';
 import analyticsRoutes from './routes/analytics.routes';
+import teamRoutes from './routes/team.routes';
 
 const app: Application = express();
 const PORT = parseInt(process.env.PORT || '5000', 10);
@@ -38,11 +39,14 @@ if (process.env.NODE_ENV !== 'test') {
 }
 
 app.use('/api', rateLimit({
-  windowMs: Number(process.env.RATE_LIMIT_WINDOW_MS || 900000),
-  max: Number(process.env.RATE_LIMIT_MAX_REQUESTS || 100),
+  windowMs: Number(process.env.RATE_LIMIT_WINDOW_MS || 900000), // 15 minutes
+  max: Number(process.env.RATE_LIMIT_MAX_REQUESTS || 2500),    // Increased to prevent accidental 429 during active studio sessions
   standardHeaders: true,
   legacyHeaders: false,
-  message: { success: false, error: 'Too many requests. Please try again later.' },
+  message: {
+    success: false,
+    error: 'Too many requests from this IP. Please wait a few moments before trying again.',
+  },
 }));
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
@@ -75,6 +79,7 @@ app.use('/api/consistency', consistencyRoutes);
 app.use('/api/memory', memoryRoutes);
 app.use('/api/campaigns', campaignRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/team', teamRoutes);
 
 // ─── Error Handling ───────────────────────────────────────────────────────────
 

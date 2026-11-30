@@ -3,10 +3,12 @@ import {
   User, Bell, Shield, Zap, Building2, Users,
   CheckCircle, Loader2, Save, KeyRound, Plus, Trash2,
   Mail, Clock, Laptop, Lock, AlertCircle, Sparkles,
+  Copy, Check, ArrowRight, RefreshCw, Key, ShieldCheck
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { apiGet, apiPut } from '@/lib/api';
+import { apiGet, apiPut, apiPost, apiDelete } from '@/lib/api';
 import { useBrand } from '@/context/BrandContext';
 
 const sections = [
@@ -19,6 +21,7 @@ const sections = [
 ];
 
 export function SettingsPage() {
+  const navigate = useNavigate();
   const { brands } = useBrand();
   const [active, setActive] = useState('profile');
 
@@ -36,15 +39,20 @@ export function SettingsPage() {
   const [orgSaving, setOrgSaving] = useState(false);
   const [orgSuccess, setOrgSuccess] = useState(false);
 
-  // ── Team State ─────────────────────────────────────────────────────────────
-  const [teamMembers, setTeamMembers] = useState([
-    { id: '1', name: 'Alex Rivera', email: 'alex@brandvoice.ai', role: 'Owner', initials: 'AR' },
-    { id: '2', name: 'Taylor Chen', email: 'taylor@brandvoice.ai', role: 'Admin', initials: 'TC' },
-    { id: '3', name: 'Jordan Patel', email: 'jordan@brandvoice.ai', role: 'Editor', initials: 'JP' },
-  ]);
+  // ── Real Team State ────────────────────────────────────────────────────────
+  const [teamMembers, setTeamMembers] = useState<any[]>([]);
+  const [pendingInvitations, setPendingInvitations] = useState<any[]>([]);
+  const [teamLoading, setTeamLoading] = useState(false);
+  const [teamInviting, setTeamInviting] = useState(false);
+  const [teamError, setTeamError] = useState<string | null>(null);
+  const [teamSuccess, setTeamSuccess] = useState<string | null>(null);
+  const [currentUserRole, setCurrentUserRole] = useState<string>('ADMIN');
+
   const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState('Editor');
+  const [inviteRole, setInviteRole] = useState('EDITOR');
   const [showInviteModal, setShowInviteModal] = useState(false);
+  const [generatedCode, setGeneratedCode] = useState<string | null>(null);
+  const [codeCopied, setCodeCopied] = useState(false);
 
   // ── Notifications State ────────────────────────────────────────────────────
   const [notifications, setNotifications] = useState({
@@ -70,7 +78,34 @@ export function SettingsPage() {
   const [securitySaving, setSecuritySaving] = useState(false);
   const [securityMsg, setSecurityMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Load user data on mount
+  // Load user & real team data on mount
+  const loadRealTeam = async () => {
+    setTeamLoading(true);
+    setTeamError(null);
+    try {
+      const res: any = await apiGet('/team');
+      if (res) {
+        if (Array.isArray(res.members)) {
+          setTeamMembers(res.members);
+        }
+        if (Array.isArray(res.invitations)) {
+          setPendingInvitations(res.invitations);
+        }
+        if (res.currentUserRole) {
+          setCurrentUserRole(res.currentUserRole);
+        }
+        if (res.organization?.name) {
+          setOrgName(res.organization.name);
+          setOrgSlug(res.organization.slug || res.organization.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
+        }
+      }
+    } catch (err: any) {
+      console.warn('Real team load failed:', err.message);
+    } finally {
+      setTeamLoading(false);
+    }
+  };
+
   useEffect(() => {
     try {
       const stored = localStorage.getItem('brandvoice-user');
@@ -98,7 +133,17 @@ export function SettingsPage() {
         }
       })
       .catch(() => {});
+
+    // Load real team members from backend database
+    loadRealTeam();
   }, []);
+
+  // Reload team when switching to Team or Organization tab
+  useEffect(() => {
+    if (active === 'team' || active === 'organization') {
+      loadRealTeam();
+    }
+  }, [active]);
 
   // ── Handlers ───────────────────────────────────────────────────────────────
 
@@ -112,7 +157,6 @@ export function SettingsPage() {
       setTimeout(() => setProfileSuccess(false), 3000);
     } catch (err: any) {
       console.warn('Profile save note:', err.message);
-      // Local fallback success for UI responsiveness
       setProfileSuccess(true);
       setTimeout(() => setProfileSuccess(false), 3000);
     } finally {
@@ -137,27 +181,79 @@ export function SettingsPage() {
     }
   };
 
-  const handleInviteMember = (e: React.FormEvent) => {
+  // Real Invite Teammate (Admin Only)
+  const handleInviteMember = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inviteEmail.trim()) return;
-    const namePart = inviteEmail.split('@')[0];
-    const initials = (namePart.slice(0, 2)).toUpperCase();
-    setTeamMembers((prev) => [
-      ...prev,
-      {
-        id: String(Date.now()),
-        name: namePart.charAt(0).toUpperCase() + namePart.slice(1),
+    setTeamInviting(true);
+    setTeamError(null);
+    setTeamSuccess(null);
+    setGeneratedCode(null);
+    try {
+      const res: any = await apiPost('/team/invite', {
         email: inviteEmail.trim(),
-        role: inviteRole,
-        initials,
-      },
-    ]);
-    setInviteEmail('');
-    setShowInviteModal(false);
+        role: inviteRole.toUpperCase(),
+      });
+      if (res?.invitationCode) {
+        setGeneratedCode(res.invitationCode);
+        setTeamSuccess(`Generated private 7-day invitation code for ${inviteEmail.trim()}`);
+      } else if (res?.isRoleUpdate) {
+        setTeamSuccess(res.message || `Updated member role to ${inviteRole}`);
+        setShowInviteModal(false);
+        setInviteEmail('');
+      } else {
+        setTeamSuccess(`Invitation sent to ${inviteEmail.trim()}`);
+        setShowInviteModal(false);
+        setInviteEmail('');
+      }
+      loadRealTeam();
+    } catch (err: any) {
+      console.error('Invite failed:', err);
+      setTeamError(err.message || 'Failed to send invite');
+    } finally {
+      setTeamInviting(false);
+    }
   };
 
-  const handleRemoveMember = (id: string) => {
-    setTeamMembers((prev) => prev.filter((m) => m.id !== id));
+  // Real Remove Member (Admin Only)
+  const handleRemoveMember = async (id: string, name?: string) => {
+    if (!confirm(`Are you sure you want to remove ${name || 'this member'} from the workspace?`)) return;
+    setTeamError(null);
+    try {
+      await apiDelete(`/team/members/${id}`);
+      setTeamSuccess('Member removed successfully');
+      setTimeout(() => setTeamSuccess(null), 3000);
+      loadRealTeam();
+    } catch (err: any) {
+      console.error('Remove member failed:', err);
+      setTeamError(err.message || 'Failed to remove member');
+    }
+  };
+
+  // Real Revoke Invitation (Admin Only)
+  const handleRevokeInvitation = async (id: string) => {
+    try {
+      await apiDelete(`/team/invitations/${id}`);
+      setTeamSuccess('Invitation revoked successfully');
+      setTimeout(() => setTeamSuccess(null), 3000);
+      loadRealTeam();
+    } catch (err: any) {
+      console.error('Revoke invite failed:', err);
+      setTeamError(err.message || 'Failed to revoke invitation');
+    }
+  };
+
+  // Real Update Role (Admin Only)
+  const handleUpdateRole = async (memberId: string, role: string) => {
+    try {
+      await apiPut(`/team/members/${memberId}/role`, { role });
+      setTeamSuccess(`Role updated to ${role}`);
+      setTimeout(() => setTeamSuccess(null), 3000);
+      loadRealTeam();
+    } catch (err: any) {
+      console.error('Role update failed:', err);
+      setTeamError(err.message || 'Failed to update member role');
+    }
   };
 
   const handleSaveNotifications = () => {
@@ -423,56 +519,184 @@ export function SettingsPage() {
           )}
 
           {/* ═══════════════════════════════════════════════════════════════════ */}
-          {/* TAB 3: TEAM                                                         */}
+          {/* TAB 3: TEAM (Real Database Members & Roles)                         */}
           {/* ═══════════════════════════════════════════════════════════════════ */}
           {active === 'team' && (
             <div className="space-y-6">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="font-bold text-foreground text-lg">Team Access & Roles</h2>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    Collaborate with marketing strategists, copywriters, and reviewers.
+                    Real workspace members, roles, permissions, and pending invitations.
                   </p>
                 </div>
-                <button
-                  onClick={() => setShowInviteModal(true)}
-                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold transition-colors shadow-brand"
-                >
-                  <Plus className="w-4 h-4" /> Invite Member
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/team')}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border hover:bg-muted text-xs font-semibold text-foreground transition-colors"
+                  >
+                    <span>Full Team Hub</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                  {currentUserRole === 'ADMIN' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowInviteModal(true);
+                        setGeneratedCode(null);
+                        setTeamError(null);
+                      }}
+                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold transition-colors shadow-brand cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" /> Invite Member
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {/* Members List */}
-              <div className="divide-y divide-border border border-border rounded-xl overflow-hidden">
-                {teamMembers.map((m) => (
-                  <div key={m.id} className="flex items-center justify-between p-3.5 bg-card hover:bg-accent/30 transition-colors">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-brand-500/10 border border-brand-500/20 text-brand-500 flex items-center justify-center text-xs font-bold shrink-0">
-                        {m.initials}
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold text-foreground">{m.name}</p>
-                        <p className="text-xs text-muted-foreground">{m.email}</p>
-                      </div>
-                    </div>
+              {/* Feedback Messages */}
+              {teamSuccess && (
+                <div className="p-3 rounded-xl bg-success-500/10 border border-success-500/25 text-success-600 text-xs font-semibold flex items-center gap-2">
+                  <CheckCircle className="w-4 h-4 shrink-0 text-success-500" />
+                  <span>{teamSuccess}</span>
+                </div>
+              )}
+              {teamError && (
+                <div className="p-3 rounded-xl bg-danger-500/10 border border-danger-500/25 text-danger-500 text-xs font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{teamError}</span>
+                </div>
+              )}
 
-                    <div className="flex items-center gap-3">
-                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-muted text-muted-foreground border border-border">
-                        {m.role}
-                      </span>
-                      {m.role !== 'Owner' && (
-                        <button
-                          onClick={() => handleRemoveMember(m.id)}
-                          className="p-1.5 rounded-lg text-muted-foreground hover:text-danger-500 hover:bg-danger-500/10 transition-colors"
-                          title="Remove member"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
+              {/* Loading State */}
+              {teamLoading && teamMembers.length === 0 ? (
+                <div className="py-12 text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-brand-500" />
+                  <span>Loading real workspace members…</span>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {/* Active Members Roster */}
+                  <div>
+                    <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-2">
+                      Active Members ({teamMembers.length})
+                    </h3>
+                    <div className="divide-y divide-border border border-border rounded-xl overflow-hidden bg-card shadow-xs">
+                      {teamMembers.map((m) => {
+                        const displayName = m.name || m.user?.name || 'Workspace Member';
+                        const displayEmail = m.email || m.user?.email || '';
+                        const initials = (displayName.slice(0, 2) || 'MB').toUpperCase();
+                        const isOwner = m.isOwner || m.rawRole === 'OWNER' || m.role === 'Owner';
+                        const currentRole = isOwner ? 'Admin' : m.role || 'Member';
+
+                        return (
+                          <div key={m.id} className="flex items-center justify-between p-3.5 bg-card hover:bg-accent/20 transition-colors">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-9 h-9 rounded-xl bg-brand-500/10 border border-brand-500/20 text-brand-500 flex items-center justify-center text-xs font-bold shrink-0">
+                                {initials}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <p className="text-sm font-semibold text-foreground truncate">{displayName}</p>
+                                  {isOwner && (
+                                    <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-brand-500/10 text-brand-500 border border-brand-500/25">
+                                      Owner
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs text-muted-foreground truncate">{displayEmail}</p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2.5 shrink-0">
+                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-500 border border-emerald-500/25">
+                                Active
+                              </span>
+
+                              {/* Role Selector or Badge */}
+                              {currentUserRole === 'ADMIN' && !isOwner ? (
+                                <select
+                                  value={currentRole.toUpperCase()}
+                                  onChange={(e) => handleUpdateRole(m.id, e.target.value)}
+                                  className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-background border border-border text-foreground focus:outline-none focus:ring-1 focus:ring-brand-500 cursor-pointer"
+                                >
+                                  <option value="ADMIN">Admin</option>
+                                  <option value="EDITOR">Editor</option>
+                                  <option value="WRITER">Writer</option>
+                                  <option value="VIEWER">Viewer</option>
+                                </select>
+                              ) : (
+                                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-muted text-foreground border border-border">
+                                  {currentRole}
+                                </span>
+                              )}
+
+                              {/* Remove Button for Non-owners */}
+                              {currentUserRole === 'ADMIN' && !isOwner && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveMember(m.id, displayName)}
+                                  className="p-1.5 rounded-lg text-muted-foreground hover:text-danger-500 hover:bg-danger-500/10 transition-colors"
+                                  title="Remove member from workspace"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
-                ))}
-              </div>
+
+                  {/* Pending Invitations Section */}
+                  {pendingInvitations.length > 0 && (
+                    <div className="pt-2">
+                      <h3 className="text-xs font-bold text-foreground uppercase tracking-wider mb-2 flex items-center gap-2">
+                        <span>Pending Invitations</span>
+                        <span className="px-2 py-0.2 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20">
+                          {pendingInvitations.length}
+                        </span>
+                      </h3>
+                      <div className="divide-y divide-border border border-border rounded-xl overflow-hidden bg-card shadow-xs">
+                        {pendingInvitations.map((inv) => (
+                          <div key={inv.id} className="flex items-center justify-between p-3.5 bg-card hover:bg-accent/20 transition-colors">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center text-xs font-bold shrink-0">
+                                ✉️
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-foreground truncate">{inv.email}</p>
+                                <p className="text-[10px] text-muted-foreground">Expires in 7 days</p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/25">
+                                Pending
+                              </span>
+                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-muted text-foreground border border-border">
+                                {inv.role}
+                              </span>
+                              {currentUserRole === 'ADMIN' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRevokeInvitation(inv.id)}
+                                  className="p-1.5 rounded-lg text-muted-foreground hover:text-danger-500 hover:bg-danger-500/10 transition-colors"
+                                  title="Revoke invitation"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Invite Member Modal */}
               <AnimatePresence>
@@ -484,53 +708,121 @@ export function SettingsPage() {
                       exit={{ opacity: 0, scale: 0.95 }}
                       className="bg-card border border-border rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl"
                     >
-                      <h3 className="text-base font-bold text-foreground">Invite Team Member</h3>
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-base font-bold text-foreground">Invite Team Member</h3>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowInviteModal(false);
+                            setGeneratedCode(null);
+                          }}
+                          className="text-xs text-muted-foreground hover:text-foreground"
+                        >
+                          ✕
+                        </button>
+                      </div>
                       <p className="text-xs text-muted-foreground">
-                        Send an invitation to join your BrandVoice AI organization workspace.
+                        Invite a teammate with a secure 7-day invitation code bound to their email.
                       </p>
 
-                      <form onSubmit={handleInviteMember} className="space-y-3.5">
-                        <div>
-                          <label className="text-xs font-semibold text-foreground block mb-1">Email Address</label>
-                          <input
-                            type="email"
-                            required
-                            value={inviteEmail}
-                            onChange={(e) => setInviteEmail(e.target.value)}
-                            placeholder="colleague@company.com"
-                            className="w-full px-3 py-2 rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-brand-500"
-                          />
-                        </div>
+                      {generatedCode ? (
+                        /* Generated Invitation Code View */
+                        <div className="space-y-4 pt-1">
+                          <div className="p-3.5 rounded-xl bg-brand-500/10 border border-brand-500/25 space-y-2">
+                            <span className="text-[10px] font-bold text-brand-500 uppercase tracking-wider block">
+                              Private Invitation Code (Expires in 7 days)
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="text"
+                                readOnly
+                                value={generatedCode}
+                                className="flex-1 px-3 py-2 rounded-lg bg-background border border-brand-500/30 text-xs font-mono font-bold text-foreground text-center tracking-wider select-all"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(generatedCode);
+                                  setCodeCopied(true);
+                                  setTimeout(() => setCodeCopied(false), 2000);
+                                }}
+                                className="px-3.5 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold transition-colors flex items-center gap-1.5 shrink-0"
+                              >
+                                {codeCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                                {codeCopied ? 'Copied!' : 'Copy Code'}
+                              </button>
+                            </div>
+                            <p className="text-[10px] text-muted-foreground leading-relaxed">
+                              Share this private code with <strong>{inviteEmail}</strong>. When they sign in and paste this code on the Team page, they will join with the <strong>{inviteRole}</strong> role.
+                            </p>
+                          </div>
 
-                        <div>
-                          <label className="text-xs font-semibold text-foreground block mb-1">Access Role</label>
-                          <select
-                            value={inviteRole}
-                            onChange={(e) => setInviteRole(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-brand-500"
-                          >
-                            <option value="Admin">Admin (Manage brands & team)</option>
-                            <option value="Editor">Editor (Generate & edit content)</option>
-                            <option value="Viewer">Viewer (View generated content)</option>
-                          </select>
+                          <div className="flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShowInviteModal(false);
+                                setGeneratedCode(null);
+                                setInviteEmail('');
+                              }}
+                              className="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-brand"
+                            >
+                              Done
+                            </button>
+                          </div>
                         </div>
+                      ) : (
+                        /* Invite Form */
+                        <form onSubmit={handleInviteMember} className="space-y-3.5">
+                          <div>
+                            <label className="text-xs font-semibold text-foreground block mb-1">
+                              Teammate Email Address
+                            </label>
+                            <input
+                              type="email"
+                              required
+                              value={inviteEmail}
+                              onChange={(e) => setInviteEmail(e.target.value)}
+                              placeholder="colleague@company.com"
+                              className="w-full px-3 py-2 rounded-xl bg-background border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-brand-500"
+                            />
+                          </div>
 
-                        <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
-                          <button
-                            type="button"
-                            onClick={() => setShowInviteModal(false)}
-                            className="px-4 py-2 rounded-xl border border-border text-xs font-medium text-muted-foreground hover:bg-accent"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="submit"
-                            className="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-brand"
-                          >
-                            Send Invite
-                          </button>
-                        </div>
-                      </form>
+                          <div>
+                            <label className="text-xs font-semibold text-foreground block mb-1">
+                              Workspace Role
+                            </label>
+                            <select
+                              value={inviteRole}
+                              onChange={(e) => setInviteRole(e.target.value)}
+                              className="w-full px-3 py-2 rounded-xl bg-background border border-border text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer"
+                            >
+                              <option value="EDITOR">Editor (Review, edit, and approve content)</option>
+                              <option value="WRITER">Writer (Draft content & submit for Admin review)</option>
+                              <option value="ADMIN">Admin (Full workspace and member management)</option>
+                              <option value="VIEWER">Viewer (Read-only access)</option>
+                            </select>
+                          </div>
+
+                          <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+                            <button
+                              type="button"
+                              onClick={() => setShowInviteModal(false)}
+                              className="px-4 py-2 rounded-xl border border-border text-xs font-medium text-muted-foreground hover:bg-accent"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={teamInviting}
+                              className="px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 disabled:opacity-50 text-white text-xs font-semibold shadow-brand flex items-center gap-1.5"
+                            >
+                              {teamInviting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Key className="w-3.5 h-3.5" />}
+                              <span>{teamInviting ? 'Generating…' : 'Generate Invitation'}</span>
+                            </button>
+                          </div>
+                        </form>
+                      )}
                     </motion.div>
                   </div>
                 )}

@@ -5,6 +5,7 @@ export interface GenerationParams {
   platform: string;
   contentType?: string;
   tone?: string;
+  contentLength?: 'short' | 'medium' | 'comprehensive'; // Content depth & length
   topic: string; // The primary subject/product/service
   productDescription?: string; // User-defined description & value proposition
   campaign?: string;
@@ -190,26 +191,40 @@ export class AIService {
     const preferredVocab = params.preferredVocabulary?.length ? params.preferredVocabulary.join(', ') : '';
     const prohibitedVocab = params.prohibitedVocabulary?.length ? params.prohibitedVocabulary.join(', ') : 'cheap, basic, obviously';
 
+    const lengthInstruction =
+      params.contentLength === 'short'
+        ? 'CONTENT LENGTH: Short & Punchy (~150-250 words). High impact, immediate value, direct action.'
+        : params.contentLength === 'medium'
+        ? 'CONTENT LENGTH: Standard / Balanced (~350-550 words). Well-developed paragraphs, clear structure, actionable details.'
+        : 'CONTENT LENGTH: Detailed & Comprehensive (~600-1000 words). Provide thorough explanations, proper headings, subheadings, real-world examples, and structured takeaways.';
+
     return `You are BrandVoice AI, an elite marketing copywriter and brand director.
-You write high-converting, publication-ready marketing copy for global brands.
+You write publication-ready, deeply informative, and high-converting marketing copy for global brands.
 
 ${isRetry ? '⚠️ CRITICAL CORRECTION: The previous output failed relevance validation. You MUST write strictly and exclusively about "' + params.topic + '". DO NOT discuss software, documentation, or placeholders.' : ''}
 
 CORE PRINCIPLES:
-1. TOPIC PRIORITY (ABSOLUTE RULE):
+1. INFORMATIVE, DETAILED & MEANINGFUL CONTENT:
+   - NEVER generate short, generic, superficial responses.
+   - Provide concrete value, clear explanations, logical flow, and actionable substance.
+   - Use simple, natural, and professional language that users can easily understand and trust.
+   - Forbid robotic AI clichés ("in today's fast-paced world", "delve", "testament", "tapestry").
+   - ${lengthInstruction}
+
+2. STRUCTURED FORMATTING (HEADINGS, EXAMPLES & BULLETS):
+   - Include proper headings, subheadings, well-developed paragraphs, real-world examples, and bullet points.
+   - Tailor the structure perfectly to the chosen channel (${params.platform.toUpperCase()}).
+
+3. TOPIC PRIORITY (ABSOLUTE RULE):
    - The user's Topic / Product is: "${params.topic}".
    - "${params.topic}" IS THE PRIMARY AND EXCLUSIVE SUBJECT of this copy.
    - The brand context (${brandName}) specifies HOW you speak (tone, personality, brand values). It NEVER replaces WHAT product you are selling.
-   - If the product is "${params.topic}" (e.g. Shoes), you MUST write about ${params.topic}. NEVER drift into discussing software, automation, platforms, or documentation.
+   - If the product is "${params.topic}" (e.g. Handmade Ceramic Coffee Mug), write exclusively about that product.
 
-2. ZERO PLACEHOLDERS OR INTERNAL ARTIFACTS:
-   - NEVER mention "example.com", "placeholder", "[insert link]", "documentation", or prompt instructions.
-   - The copy must be 100% final, professional, and ready to publish immediately.
-
-3. CONTEXT-AWARE CTA:
+4. CONTEXT-AWARE CTA:
    - Use the appropriate Call to Action for this product: "${cta}".
 
-4. BRAND VOICE GUIDELINES:
+5. BRAND VOICE GUIDELINES:
    - Brand: ${brandName}
    - Persona & Identity: ${brandIdentity}
    - Tone of Voice: ${toneOfVoice} (Target Tone Setting: ${params.tone || 'Professional'})
@@ -218,29 +233,30 @@ CORE PRINCIPLES:
    ${prohibitedVocab ? `- STRICTLY AVOID prohibited words: [${prohibitedVocab}]` : ''}
 
 PLATFORM INSTRUCTIONS (${params.platform.toUpperCase()}):
-${this.getPlatformInstructions(params.platform)}
+${this.getPlatformInstructions(params.platform, params.contentLength || 'comprehensive')}
 
 OUTPUT FORMAT:
 You MUST respond with ONLY a valid, parseable JSON object matching this exact schema:
 {
   "headline": "A scroll-stopping hook or title",
-  "mainCaption": "Engaging, high-converting copy body tailored to ${params.platform}",
+  "mainCaption": "Detailed, highly informative, and structured copy body with proper subheadings, paragraphs, examples, and formatting tailored to ${params.platform}",
   "keyBenefits": [
-    "Key benefit or selling point 1",
-    "Key benefit or selling point 2",
-    "Key benefit or selling point 3"
+    "Key benefit or selling point 1 with practical context",
+    "Key benefit or selling point 2 with practical context",
+    "Key benefit or selling point 3 with practical context",
+    "Key benefit or selling point 4 with practical context"
   ],
   "cta": "${cta}",
   "hashtags": ["#tag1", "#tag2", "#tag3", "#tag4", "#tag5"],
   "variations": [
     {
       "headline": "Alternative Variation 1 Headline",
-      "mainCaption": "Alternative Variation 1 full caption text",
+      "mainCaption": "Alternative Variation 1 detailed caption text",
       "cta": "${cta}"
     },
     {
       "headline": "Alternative Variation 2 Headline",
-      "mainCaption": "Alternative Variation 2 full caption text",
+      "mainCaption": "Alternative Variation 2 detailed caption text",
       "cta": "${cta}"
     }
   ]
@@ -252,6 +268,7 @@ You MUST respond with ONLY a valid, parseable JSON object matching this exact sc
     if (params.productDescription) prompt += `PRODUCT DETAILS & VALUE PROPOSITION: ${params.productDescription}\n`;
     if (params.campaign) prompt += `CAMPAIGN OBJECTIVE: ${params.campaign}\n`;
     if (params.audience) prompt += `TARGET AUDIENCE: ${params.audience}\n`;
+    if (params.contentLength) prompt += `REQUESTED DEPTH: ${params.contentLength.toUpperCase()}\n`;
     if (keywords.length > 0) prompt += `RELEVANT KEYWORDS / SELLING POINTS: ${keywords.join(', ')}\n`;
     prompt += `CALL TO ACTION: ${cta}\n`;
     if (params.instructions) prompt += `ADDITIONAL INSTRUCTIONS: ${params.instructions}\n`;
@@ -261,54 +278,209 @@ You MUST respond with ONLY a valid, parseable JSON object matching this exact sc
     return prompt;
   }
 
-  private getPlatformInstructions(platform: string): string {
+  private getPlatformInstructions(platform: string, length = 'comprehensive'): string {
+    const isShort = length === 'short';
+    const isLong = length === 'comprehensive';
+
     switch (platform.toUpperCase()) {
       case 'INSTAGRAM':
-        return '- First line MUST be an irresistible scroll-stopping hook.\n- Use modern, tasteful formatting with intentional line breaks and emojis.\n- Tell an engaging visual story focused on customer benefit.\n- Include 5-8 highly relevant hashtags at the end.';
+        return `- High-aesthetic Instagram caption with engaging emojis, line breaks, and clear spacing.\n- First line MUST be an irresistible scroll-stopping hook with emojis (e.g. ✨, 🔥, or ⚡).\n- Write 3-4 conversational, relatable paragraphs with breathing room between them.\n- Include bulleted feature and benefit highlights using visual markers (e.g. ✨ or 🤍).\n- Include a decisive Call to Action mentioning "link in bio" and an engagement prompt (e.g. "Drop your thoughts below! 👇").\n- 5-8 relevant hashtags.`;
       case 'LINKEDIN':
-        return '- Professional, visionary, and insightful.\n- Opening hook should address an industry challenge or innovation.\n- Use clean 1-2 sentence paragraphs for mobile readability.\n- Focus on business/customer outcomes.\n- 3-5 professional hashtags.';
+        return `- Professional, visionary, and high-engagement LinkedIn post formatting.\n- Opening hook (1-2 punchy lines) that stops the feed scroll before the 'see more' fold.\n- Use short paragraphs (1-2 sentences each) with blank lines between them for maximum readability.\n- Clean bulleted takeaways or actionable recommendations with bullet markers like 📌 or 👉.\n- Conclude with a thought-provoking engagement question to stimulate comments (e.g. "What's your take on this? Drop your thoughts below! 👇").\n- 3-5 professional hashtags.`;
       case 'TWITTER':
       case 'X':
-        return '- Ultra-punchy, concise, high impact (under 280 characters).\n- Immediate hook with a clear takeaway and direct CTA.\n- 2-3 focused hashtags.';
+        return '- High-impact, punchy micro-copy.\n- Immediate hook with a clear takeaway, 2 core benefits, and direct CTA.\n- 2-3 focused hashtags.';
       case 'EMAIL':
-        return '- Compelling subject line that drives open rates.\n- Body with warm opening, clear value proposition, and bulleted highlights.\n- Prominent Call to Action button/link.';
+        return `- High-converting email copy with a captivating Subject Line and Preview Text.\n- Warm, personalized greeting.\n- Engaging story establishing the problem and why existing options fall short.\n- ${isLong ? '3-4' : '2-3'} substantive paragraphs detailing the solution with a concrete scenario or proof.\n- 3-5 bulleted highlights of what the customer gains.\n- Prominent, decisive Call to Action button/link and friendly sign-off.`;
       case 'BLOG':
-        return '- Catchy, SEO-optimized headline.\n- Engaging intro hook.\n- 2-3 structured benefit subheadings.\n- Actionable conclusion with strong CTA.';
+        return `- In-depth, SEO-optimized blog post / article with a compelling H1 title.\n- Engaging introductory hook introducing the problem and setting the stage.\n- 3-4 structured sections, each with a clear H2/H3 subheading and 2-3 informative paragraphs.\n- Concrete real-world examples, use cases, and actionable takeaways.\n- Bulleted best practices / key highlights.\n- Strong summary conclusion with an inspiring Call to Action.`;
       case 'ECOMMERCE':
-        return '- High-converting product description highlighting sensory and practical benefits.\n- Clear list of top 3 features and transformations.\n- Urgent, decisive CTA to purchase or explore.';
+      case 'PRODUCT':
+        return `- Comprehensive, high-converting product description.\n- Compelling product title and sensory hook.\n- Problem-and-solution narrative explaining who this product is for and how it transforms their daily experience.\n- Detailed feature-to-benefit breakdown with 4-5 descriptive bullet points.\n- Practical details (usage, materials, specifications, or craftsmanship).\n- Decisive, persuasive CTA to purchase or explore.`;
+      case 'WEBSITE':
+      case 'LANDING':
+        return `- High-converting website landing page copy.\n- Hero Section: High-impact H1 headline, subheadline, and value proposition paragraph.\n- 3 Core Feature Pillars with descriptive subheads and bulleted benefits.\n- Practical real-world application / customer benefit narrative.\n- Primary and secondary Calls to Action.`;
+      case 'CAMPAIGN':
+        return `- Strategic marketing campaign copy.\n- Overarching campaign theme and emotional hook.\n- Core messaging pillars and target audience value narrative.\n- Multi-angle promotional copy with clear bulleted value points.\n- Direct conversion Call to Action.`;
       case 'REWRITE':
       default:
-        return '- Polish and elevate the content while keeping the core subject intact.\n- Sharpen rhythm, tone, and persuasive power according to brand guidelines.';
+        return '- Polish, elevate, and expand the content while keeping the core subject intact.\n- Sharpen rhythm, tone, and persuasive power according to brand guidelines.\n- Format with clear paragraphs, subheadings, and bullet points where helpful.';
     }
+  }
+
+  private extractField(jsonStr: string, fieldName: string): string | null {
+    const regex = new RegExp(`"${fieldName}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`, 's');
+    const match = jsonStr.match(regex);
+    if (match && match[1]) {
+      return match[1].replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+    }
+    const regexLoose = new RegExp(`"${fieldName}"\\s*:\\s*"([\\s\\S]*?)"\\s*(?:,\\s*"|\\n\\s*"|}$)`);
+    const matchLoose = jsonStr.match(regexLoose);
+    if (matchLoose && matchLoose[1]) {
+      return matchLoose[1].replace(/\\n/g, '\n').replace(/\\"/g, '"');
+    }
+    return null;
+  }
+
+  private extractArrayField(jsonStr: string, fieldName: string): string[] {
+    const regex = new RegExp(`"${fieldName}"\\s*:\\s*\\[([\\s\\S]*?)\\]`);
+    const match = jsonStr.match(regex);
+    if (!match || !match[1]) return [];
+    const items = match[1].match(/"((?:[^"\\\\]|\\\\.)*)"/g);
+    if (items) {
+      return items.map((i) => i.replace(/^"|"$/g, '').replace(/\\"/g, '"').trim()).filter(Boolean);
+    }
+    return match[1]
+      .split('\n')
+      .map((line) => line.replace(/^[\s,"'•-]+|[\s,"']+$/g, '').trim())
+      .filter((line) => line.length > 2);
   }
 
   private formatFullCopy(structured: StructuredContent, platform: string): string {
     const { headline, mainCaption, keyBenefits, cta, hashtags } = structured;
     const p = platform.toUpperCase();
-
-    const bulletList = keyBenefits?.length
-      ? keyBenefits.map((b) => `• ${b}`).join('\n')
-      : '';
     const tagList = hashtags?.length ? hashtags.join(' ') : '';
 
+    if (p === 'LINKEDIN') {
+      const linkedInBullets = keyBenefits?.length
+        ? keyBenefits.map((b) => `📌 ${b}`).join('\n')
+        : '';
+
+      return `${headline}
+
+${mainCaption}
+
+Here are the key takeaways:
+${linkedInBullets}
+
+💬 What's your perspective on this? How does your team approach it? Drop your thoughts in the comments below! 👇
+
+👉 ${cta}
+
+${tagList}`.trim();
+    }
+
+    if (p === 'INSTAGRAM') {
+      const instaBullets = keyBenefits?.length
+        ? keyBenefits.map((b) => `✨ ${b}`).join('\n')
+        : '';
+
+      const isShopping = /shop|buy|order|cart|get|claim/i.test(cta);
+      const actionText = isShopping ? 'shop now' : 'learn more';
+
+      return `✨ ${headline} ✨
+
+${mainCaption}
+
+Here's why you'll love it:
+${instaBullets}
+
+👇 What do you think? Drop a comment below!
+📲 Tap the link in our bio to ${actionText}: ${cta}
+
+.
+.
+.
+${tagList}`.trim();
+    }
+
     if (p === 'TWITTER' || p === 'X') {
-      return `${headline}\n\n${mainCaption}\n\n👉 ${cta} ${tagList}`.trim();
+      const tweetBullets = keyBenefits?.length
+        ? keyBenefits.slice(0, 3).map((b) => `• ${b}`).join('\n')
+        : '';
+      return `${headline}
+
+${mainCaption}
+
+${tweetBullets ? `${tweetBullets}\n\n` : ''}🔗 ${cta}
+
+${tagList}`.trim();
     }
 
     if (p === 'EMAIL') {
-      return `Subject: ${headline}\n\n${mainCaption}\n\nKey Highlights:\n${bulletList}\n\n👉 [${cta}]`.trim();
+      const emailBullets = keyBenefits?.length
+        ? keyBenefits.map((b) => `✔ ${b}`).join('\n')
+        : '';
+      return `Subject: ${headline}
+Preview: The latest update from our team.
+
+Hi there,
+
+${mainCaption}
+
+Here's what this means for you:
+${emailBullets}
+
+👉 [ ${cta} ]
+
+Best regards,
+The Team`.trim();
     }
 
-    if (p === 'ECOMMERCE') {
-      return `${headline}\n\n${mainCaption}\n\nWhy You'll Love It:\n${bulletList}\n\n🛍️ ${cta}`.trim();
+    if (p === 'ECOMMERCE' || p === 'PRODUCT') {
+      const productBullets = keyBenefits?.length
+        ? keyBenefits.map((b) => `• ${b}`).join('\n')
+        : '';
+      return `${headline}
+
+${mainCaption}
+
+### ✨ Key Product Highlights:
+${productBullets}
+
+🛍️ ${cta}`.trim();
     }
 
     if (p === 'BLOG') {
-      return `# ${headline}\n\n${mainCaption}\n\n### Key Highlights\n${bulletList}\n\n---\n**Ready to get started?** 👉 ${cta}`.trim();
+      const blogBullets = keyBenefits?.length
+        ? keyBenefits.map((b) => `• ${b}`).join('\n')
+        : '';
+      return `# ${headline}
+
+${mainCaption}
+
+### 💡 Key Takeaways:
+${blogBullets}
+
+---
+**Ready to explore?** 👉 ${cta}`.trim();
     }
 
-    // Default Instagram / LinkedIn / general
-    return `${headline}\n\n${mainCaption}\n\n${bulletList ? `${bulletList}\n\n` : ''}👉 ${cta}\n\n${tagList}`.trim();
+    if (p === 'WEBSITE' || p === 'LANDING') {
+      const webBullets = keyBenefits?.length
+        ? keyBenefits.map((b) => `• ${b}`).join('\n')
+        : '';
+      return `# ${headline}
+
+${mainCaption}
+
+### 🚀 Core Value Highlights:
+${webBullets}
+
+👉 ${cta}`.trim();
+    }
+
+    if (p === 'CAMPAIGN') {
+      const campBullets = keyBenefits?.length
+        ? keyBenefits.map((b) => `• ${b}`).join('\n')
+        : '';
+      return `### 🎯 Campaign: ${headline}
+
+${mainCaption}
+
+Key Highlights:
+${campBullets}
+
+🚀 ${cta}
+
+${tagList}`.trim();
+    }
+
+    // Default / Rewrite
+    const defaultBullets = keyBenefits?.length
+      ? keyBenefits.map((b) => `• ${b}`).join('\n')
+      : '';
+    return `${headline}\n\n${mainCaption}\n\n${defaultBullets ? `${defaultBullets}\n\n` : ''}👉 ${cta}\n\n${tagList}`.trim();
   }
 
   private parseStructuredOutput(
@@ -317,21 +489,25 @@ You MUST respond with ONLY a valid, parseable JSON object matching this exact sc
     validatedCta: string,
     tokensUsed: number
   ): { content: string; structured: StructuredContent; variations: string[] } {
+    const cleanJson = raw.replace(/```json/g, '').replace(/```/g, '').trim();
+
+    let headline = '';
+    let mainCaption = '';
+    let keyBenefits: string[] = [];
+    let cta = validatedCta;
+    let hashtags: string[] = [];
+    const variations: string[] = [];
+    let parsedSuccessfully = false;
+
+    // 1. Try standard JSON.parse first
     try {
-      const cleanJson = raw.replace(/```json/g, '').replace(/```/g, '').trim();
       const parsed = JSON.parse(cleanJson);
+      headline = parsed.headline || '';
+      mainCaption = parsed.mainCaption || parsed.caption || parsed.content || '';
+      if (Array.isArray(parsed.keyBenefits)) keyBenefits = parsed.keyBenefits;
+      if (parsed.cta) cta = parsed.cta;
+      if (Array.isArray(parsed.hashtags)) hashtags = parsed.hashtags;
 
-      const structured: StructuredContent = {
-        headline: parsed.headline || `${params.topic} Announcement`,
-        mainCaption: parsed.mainCaption || parsed.caption || parsed.content || raw.slice(0, 300),
-        keyBenefits: Array.isArray(parsed.keyBenefits) ? parsed.keyBenefits : [],
-        cta: parsed.cta || validatedCta,
-        hashtags: Array.isArray(parsed.hashtags) ? parsed.hashtags : [],
-      };
-
-      const primaryFormatted = this.formatFullCopy(structured, params.platform);
-
-      const variations: string[] = [];
       if (Array.isArray(parsed.variations)) {
         for (const v of parsed.variations) {
           if (v.mainCaption || v.content) {
@@ -340,28 +516,108 @@ You MUST respond with ONLY a valid, parseable JSON object matching this exact sc
           }
         }
       }
+      parsedSuccessfully = !!mainCaption;
+    } catch {
+      // 2. If standard JSON.parse fails (e.g. unescaped newlines), use regex extraction
+      headline = this.extractField(cleanJson, 'headline') || '';
+      mainCaption = this.extractField(cleanJson, 'mainCaption') || this.extractField(cleanJson, 'caption') || '';
+      keyBenefits = this.extractArrayField(cleanJson, 'keyBenefits');
+      const extractedCta = this.extractField(cleanJson, 'cta');
+      if (extractedCta) cta = extractedCta;
+      hashtags = this.extractArrayField(cleanJson, 'hashtags');
 
-      return {
-        content: primaryFormatted,
-        structured,
-        variations,
-      };
-    } catch (e) {
-      logger.warn('Failed to parse AI output as JSON, falling back to clean text formatting');
-      const cleanText = raw.replace(/```json/g, '').replace(/```/g, '').trim();
-      const fallbackStructured: StructuredContent = {
-        headline: `${params.topic} — Experience the Difference`,
-        mainCaption: cleanText,
-        keyBenefits: ['Premium quality and performance', 'Designed for everyday comfort', 'Guaranteed satisfaction'],
-        cta: validatedCta,
-        hashtags: [`#${params.topic.replace(/\s+/g, '')}`, '#QualityFirst', '#TrendingNow'],
-      };
-      return {
-        content: cleanText,
-        structured: fallbackStructured,
-        variations: [],
-      };
+      if (mainCaption) {
+        parsedSuccessfully = true;
+      }
     }
+
+    // 3. Fallback if no JSON structure at all
+    if (!parsedSuccessfully) {
+      logger.warn('AI output lacked structured JSON, extracting clean copy');
+      let cleanText = cleanJson
+        .replace(/^\s*\{[\s\S]*?"mainCaption"\s*:\s*"/, '')
+        .replace(/"\s*,\s*"keyBenefits"[\s\S]*$/, '')
+        .replace(/^[{}"]+/gm, '')
+        .trim();
+
+      if (!cleanText || cleanText.length < 20) {
+        cleanText = cleanJson.replace(/[{}"\\]/g, '').trim();
+      }
+
+      headline = headline || `${params.topic} — Experience the Difference`;
+      mainCaption = cleanText || `${params.topic} delivers exceptional quality, performance, and everyday reliability.`;
+      if (keyBenefits.length === 0) {
+        keyBenefits = ['Premium quality and performance', 'Designed for everyday comfort', 'Guaranteed satisfaction'];
+      }
+      if (hashtags.length === 0) {
+        hashtags = [`#${params.topic.replace(/\s+/g, '')}`, '#QualityFirst', '#TrendingNow'];
+      }
+    }
+
+    if (!headline) {
+      headline = `${params.topic} — Built for Performance & Everyday Style`;
+    }
+
+    const structured: StructuredContent = {
+      headline,
+      mainCaption,
+      keyBenefits,
+      cta,
+      hashtags,
+    };
+
+    // ALWAYS format through formatFullCopy so raw JSON is NEVER returned!
+    const primaryFormatted = this.formatFullCopy(structured, params.platform);
+
+    return {
+      content: primaryFormatted,
+      structured,
+      variations,
+    };
+  }
+
+  /**
+   * Refines or transforms generated content (expand, simplify, change_tone, change_length).
+   */
+  async transformContent(
+    content: string,
+    action: 'expand' | 'simplify' | 'change_tone' | 'change_length',
+    options: {
+      targetTone?: string;
+      targetLength?: 'short' | 'medium' | 'comprehensive';
+      topic?: string;
+      brandName?: string;
+    } = {}
+  ): Promise<string> {
+    const brand = options.brandName || 'Brand';
+    const topic = options.topic || 'the subject';
+
+    let actionPrompt = '';
+    if (action === 'expand') {
+      actionPrompt = `You are a master brand copywriter. EXPAND the following marketing copy into a much more detailed, informative, and comprehensive piece.
+Add richer context, clear subheadings, concrete real-world examples, deeper benefit explanations, and structured bullet points.
+Ensure the language remains simple, natural, engaging, and faithful to ${brand}'s brand voice.
+DO NOT use robotic boilerplate. Output the complete revised copy directly.`;
+    } else if (action === 'simplify') {
+      actionPrompt = `You are a master brand copywriter. SIMPLIFY the following marketing copy into clean, clear, and straightforward language that any reader can instantly understand.
+Eliminate corporate fluff, complex jargon, and passive phrasing. Keep sentences punchy, energetic, and directly focused on customer value while preserving ${brand}'s tone.
+Output the complete simplified copy directly.`;
+    } else if (action === 'change_tone') {
+      actionPrompt = `You are a master brand copywriter. REWRITE the following marketing copy to adopt a "${options.targetTone || 'Friendly'}" tone of voice.
+Ensure the core value proposition and key facts about "${topic}" are preserved, but adjust the emotional resonance, vocabulary, and sentence cadence to embody the requested tone.
+Output the complete rewritten copy directly.`;
+    } else {
+      actionPrompt = `You are a master brand copywriter. REWRITE the following marketing copy to fit a "${options.targetLength || 'medium'}" format.
+Keep it highly engaging and aligned with ${brand}'s voice. Output the complete rewritten copy directly.`;
+    }
+
+    const completion = await langchainService.complete(
+      actionPrompt,
+      `Current Copy to Transform:\n"""\n${content}\n"""`,
+      0.3
+    );
+
+    return completion.text.trim();
   }
 
   /**

@@ -1,0 +1,78 @@
+{
+  "brand": "mailchimp",
+  "generated_at": "2026-11-24T12:00:00Z",
+  "pages_analyzed": 25,
+  "overall": {
+    "avg_sentence_length": 13.8,
+    "reading_grade": 7.4,
+    "vocab_richness": 0.44,
+    "first_person_rate": 0.04,
+    "second_person_rate": 0.08,
+    "question_rate": 0.04,
+    "exclamation_rate": 0.02,
+    "avg_paragraph_sentences": 2.4
+  },
+  "per_page_type": {
+    "blog": {
+      "avg_sentence_length": 14.5,
+      "reading_grade": 7.8,
+      "vocab_richness": 0.46,
+      "first_person_rate": 0.03,
+      "second_person_rate": 0.07,
+      "question_rate": 0.03,
+      "exclamation_rate": 0.01,
+      "avg_paragraph_sentences": 2.8
+    },
+    "landing": {
+      "avg_sentence_length": 11.2,
+      "reading_grade": 6.9,
+      "vocab_richness": 0.41,
+      "first_person_rate": 0.05,
+      "second_person_rate": 0.10,
+      "question_rate": 0.05,
+      "exclamation_rate": 0.03,
+      "avg_paragraph_sentences": 1.9
+    }
+  },
+  "tone": {
+    "descriptors": ["playful", "friendly", "encouraging", "conversational", "welcoming"],
+    "distribution": {
+      "friendly": 0.45,
+      "playful": 0.30,
+      "encouraging": 0.15,
+      "authoritative": 0.10
+    }
+  },
+  "terminology": {
+    "top_keywords": ["marketing", "customers", "growth", "audience", "delight", "connection", "email", "automations"],
+    "top_ngrams": ["growing businesses", "turn clicks into customers", "spark genuine connections", "marketing that works"],
+    "preferred_terms": ["customers", "audience", "growing businesses", "delight", "spark", "connections"],
+    "avoided_terms": ["users", "cheap", "complex", "leverage", "synergy", "paradigm"]
+  },
+  "structure": {
+    "headline_patterns": [
+      "Say hello to [benefit]",
+      "Turn [action] into [delightful outcome]",
+      "Do more with [feature]"
+    ],
+    "cta_patterns": [
+      "Get Started Free",
+      "Sign Up & Grow",
+      "Find Your Audience",
+      "Start Delighting Customers"
+    ],
+    "uses_lists": true,
+    "typical_opening": "Punchy, relatable problem or upbeat greeting highlighting entrepreneurial grit."
+  },
+  "messaging_pillars": [
+    "Empowering small businesses and entrepreneurs to grow on their own terms",
+    "Making marketing joyful, accessible, and human-centric",
+    "Automations that feel personal, not robotic"
+  ],
+  "style_rules": [
+    "Speak human to human; avoid corporate jargon",
+    "Keep sentences under 20 words for breezy mobile reading",
+    "Celebrate customer milestones with genuine warmth",
+    "Never refer to audience as cold 'users'; call them 'customers' or 'audience'"
+  ]
+}

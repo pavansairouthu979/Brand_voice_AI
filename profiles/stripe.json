@@ -1,0 +1,108 @@
+{
+  "brand": "stripe",
+  "generated_at": "2026-11-24T18:11:41Z",
+  "pages_analyzed": 3,
+  "overall": {
+    "avg_sentence_length": 9.67,
+    "reading_grade": 9.57,
+    "vocab_richness": 0.242,
+    "first_person_rate": 0.014,
+    "second_person_rate": 0.016,
+    "question_rate": 0.021,
+    "exclamation_rate": 0.01,
+    "avg_paragraph_sentences": 2.25
+  },
+  "per_page_type": {
+    "other": {
+      "avg_sentence_length": 9.67,
+      "reading_grade": 9.57,
+      "vocab_richness": 0.242,
+      "first_person_rate": 0.014,
+      "second_person_rate": 0.016,
+      "question_rate": 0.021,
+      "exclamation_rate": 0.01,
+      "avg_paragraph_sentences": 2.25
+    }
+  },
+  "tone": {
+    "descriptors": [
+      "precise",
+      "calm",
+      "authoritative",
+      "developer-centric",
+      "rigorous"
+    ],
+    "distribution": {
+      "precise": 0.45,
+      "calm": 0.25,
+      "authoritative": 0.2,
+      "approachable": 0.1
+    }
+  },
+  "terminology": {
+    "top_keywords": [
+      "00",
+      "card",
+      "com",
+      "customers",
+      "https",
+      "pay",
+      "payment",
+      "payments",
+      "read",
+      "stripe"
+    ],
+    "top_ngrams": [
+      "com customers",
+      "https stripe",
+      "https stripe com",
+      "payment methods",
+      "read story",
+      "read story https",
+      "story https",
+      "story https stripe",
+      "stripe com",
+      "stripe com customers"
+    ],
+    "preferred_terms": [
+      "infrastructure",
+      "scale",
+      "primitives",
+      "programmatic",
+      "developers",
+      "reliability"
+    ],
+    "avoided_terms": [
+      "easy",
+      "simple",
+      "just",
+      "cheap",
+      "disrupt",
+      "supercharge"
+    ]
+  },
+  "structure": {
+    "headline_patterns": [
+      "[Capability] engineered for [Scale]",
+      "The infrastructure behind [Industry]"
+    ],
+    "cta_patterns": [
+      "Explore the Documentation",
+      "Start Building",
+      "Contact Sales"
+    ],
+    "uses_lists": true,
+    "typical_opening": "Clear, objective statement framing an economic or technical challenge."
+  },
+  "messaging_pillars": [
+    "Building economic and financial infrastructure for the global internet",
+    "Uncompromising platform reliability, security, and developer ergonomics",
+    "Enabling any ambitious business to accept payments and scale seamlessly"
+  ],
+  "style_rules": [
+    "Prioritize precision and technical clarity over marketing hype",
+    "Never describe integrations as 'easy' or 'simple'; use 'streamlined'",
+    "Avoid exclamation marks and sensationalist adjectives",
+    "Highlight tangible metrics, uptime, and programmatic versatility"
+  ]
+}

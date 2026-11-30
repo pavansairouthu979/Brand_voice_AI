@@ -18,10 +18,19 @@ export function TopNav() {
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [userRole, setUserRole] = useState<'ADMIN' | 'WRITER'>(() => {
+    return (localStorage.getItem('brandvoice-role') as 'ADMIN' | 'WRITER') || 'ADMIN';
+  });
   const [currentUser, setCurrentUser] = useState<{ name: string; email: string; organizationName?: string }>({
     name: 'User',
     email: '',
   });
+
+  const handleSwitchRole = (role: 'ADMIN' | 'WRITER') => {
+    setUserRole(role);
+    localStorage.setItem('brandvoice-role', role);
+    window.dispatchEvent(new CustomEvent('role-change', { detail: { role } }));
+  };
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newBrandName, setNewBrandName] = useState('');
@@ -248,9 +257,41 @@ export function TopNav() {
         <div className="flex-1 md:hidden" />
 
         {/* ── Right Actions ───────────────────────────────────────────── */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
+          {/* Role Switcher Pill */}
+          <div className="flex items-center p-0.5 rounded-xl border border-border bg-card/90 text-xs shadow-sm">
+            <button
+              type="button"
+              onClick={() => handleSwitchRole('ADMIN')}
+              className={cn(
+                'px-2.5 py-1 rounded-lg font-semibold transition-all flex items-center gap-1.5',
+                userRole === 'ADMIN'
+                  ? 'bg-brand-500 text-white shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+              title="Brand Admin: Can approve, reject with feedback, and commit rules into brand memory"
+            >
+              <span>👑</span>
+              <span className="hidden sm:inline">Admin</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSwitchRole('WRITER')}
+              className={cn(
+                'px-2.5 py-1 rounded-lg font-semibold transition-all flex items-center gap-1.5',
+                userRole === 'WRITER'
+                  ? 'bg-amber-500 text-white shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+              title="Content Writer: Generates copy and submits for Admin approval"
+            >
+              <span>✍️</span>
+              <span className="hidden sm:inline">Writer</span>
+            </button>
+          </div>
+
           {/* Active Voice Pill */}
-          <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-500/10 border border-brand-500/20 text-brand-500 text-xs font-medium">
+          <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-full bg-brand-500/10 border border-brand-500/20 text-brand-500 text-xs font-medium">
             <div className="w-1.5 h-1.5 rounded-full bg-brand-500 animate-pulse" />
             <span className="truncate max-w-[140px]">{brandDisplayName} Active</span>
           </div>

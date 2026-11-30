@@ -19,6 +19,7 @@ import { ContentLibraryPage } from './pages/ContentLibraryPage';
 import { CampaignsPage } from './pages/CampaignsPage';
 import { AnalyticsPage } from './pages/AnalyticsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { TeamPage } from './pages/TeamPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { OnboardingPage } from './pages/OnboardingPage';
@@ -102,6 +103,7 @@ export default function App() {
                 <Route path="/library"      element={<ContentLibraryPage />} />
                 <Route path="/campaigns"    element={<CampaignsPage />} />
                 <Route path="/analytics"    element={<AnalyticsPage />} />
+                <Route path="/team"         element={<TeamPage />} />
                 <Route path="/settings"     element={<SettingsPage />} />
               </Route>
             </Route>

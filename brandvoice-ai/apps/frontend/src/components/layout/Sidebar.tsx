@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import {
   LayoutDashboard, Sparkles, Brain, ShieldCheck,
   Library, Megaphone, BarChart3, Settings, Zap,
-  ChevronLeft, ChevronRight, Building2,
+  ChevronLeft, ChevronRight, Building2, Users,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useBrand } from '@/context/BrandContext';
@@ -18,6 +18,7 @@ const navItems = [
   { icon: Library,         label: 'Content Library',    path: '/library' },
   { icon: Megaphone,       label: 'Campaigns',          path: '/campaigns' },
   { icon: BarChart3,       label: 'Analytics',          path: '/analytics' },
+  { icon: Users,           label: 'Team',               path: '/team' },
   { icon: Settings,        label: 'Settings',           path: '/settings' },
 ];
 

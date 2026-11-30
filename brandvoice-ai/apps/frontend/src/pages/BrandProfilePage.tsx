@@ -127,12 +127,12 @@ export function BrandProfilePage() {
   const handleCrawlWebsite = async () => {
     if (!crawlUrl.trim()) return;
     setCrawling(true);
-    setCrawlMessage(null);
+    setCrawlMessage('Scanning website content & extracting brand voice signals...');
     setErrorMsg(null);
 
     try {
       const res: any = await apiPost('/brands/crawl', {
-        url: crawlUrl,
+        url: crawlUrl.trim(),
         brandId: brand.id,
       });
 
@@ -141,7 +141,7 @@ export function BrandProfilePage() {
         setBrand((prev: any) => ({
           ...prev,
           name: extracted.brandName || prev.name,
-          websiteUrl: crawlUrl,
+          websiteUrl: crawlUrl.trim(),
           industry: extracted.industry || prev.industry,
           description: extracted.description || prev.description,
           targetAudience: extracted.targetAudience || prev.targetAudience,
@@ -157,13 +157,18 @@ export function BrandProfilePage() {
         setPrefInput(newGuidelines.preferredVocabulary.join(', '));
         setProhInput(newGuidelines.prohibitedVocabulary.join(', '));
 
-        setCrawlMessage(`Website crawled successfully! Extracted brand identity for "${extracted.brandName || 'Brand'}".`);
-        // Refresh brands list
+        const sourceNote = extracted.extractionSource === 'cache'
+          ? ' (from instantaneous cache)'
+          : extracted.extractionSource === 'direct_scrape'
+          ? ' (via direct analysis)'
+          : '';
+
+        setCrawlMessage(`Website scanned successfully! Extracted brand voice for "${extracted.brandName || 'Brand'}"${sourceNote}.`);
         loadBrands();
       }
     } catch (err: any) {
       console.error('Crawl failed:', err);
-      setErrorMsg(err.message || 'Firecrawl scraping failed. You can also load the Amazon Preset with 1 click.');
+      setErrorMsg(err.message || 'Website extraction was throttled or blocked. You can load a preset or enter details manually.');
     } finally {
       setCrawling(false);
     }

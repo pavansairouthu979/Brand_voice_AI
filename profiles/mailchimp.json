@@ -1,0 +1,107 @@
+{
+  "brand": "mailchimp",
+  "generated_at": "2026-11-24T18:11:41Z",
+  "pages_analyzed": 4,
+  "overall": {
+    "avg_sentence_length": 11.82,
+    "reading_grade": 13.49,
+    "vocab_richness": 0.172,
+    "first_person_rate": 0.007,
+    "second_person_rate": 0.023,
+    "question_rate": 0.036,
+    "exclamation_rate": 0.003,
+    "avg_paragraph_sentences": 2.57
+  },
+  "per_page_type": {
+    "other": {
+      "avg_sentence_length": 11.82,
+      "reading_grade": 13.49,
+      "vocab_richness": 0.172,
+      "first_person_rate": 0.007,
+      "second_person_rate": 0.023,
+      "question_rate": 0.036,
+      "exclamation_rate": 0.003,
+      "avg_paragraph_sentences": 2.57
+    }
+  },
+  "tone": {
+    "descriptors": [
+      "playful",
+      "friendly",
+      "encouraging",
+      "conversational",
+      "welcoming"
+    ],
+    "distribution": {
+      "friendly": 0.45,
+      "playful": 0.3,
+      "encouraging": 0.15,
+      "authoritative": 0.1
+    }
+  },
+  "terminology": {
+    "top_keywords": [
+      "000",
+      "com",
+      "email",
+      "https",
+      "integrations",
+      "mailchimp",
+      "marketing",
+      "plan",
+      "sms",
+      "tools"
+    ],
+    "top_ngrams": [
+      "com integrations",
+      "com resources",
+      "email marketing",
+      "https mailchimp",
+      "https mailchimp com",
+      "mailchimp com",
+      "mailchimp com integrations",
+      "mailchimp com resources",
+      "marketing tools",
+      "sms marketing"
+    ],
+    "preferred_terms": [
+      "customers",
+      "audience",
+      "growing businesses",
+      "delight",
+      "spark",
+      "connections"
+    ],
+    "avoided_terms": [
+      "users",
+      "cheap",
+      "complex",
+      "leverage",
+      "synergy"
+    ]
+  },
+  "structure": {
+    "headline_patterns": [
+      "Say hello to [benefit]",
+      "Turn [action] into [delightful outcome]"
+    ],
+    "cta_patterns": [
+      "Get Started Free",
+      "Sign Up & Grow",
+      "Start Delighting Customers"
+    ],
+    "uses_lists": true,
+    "typical_opening": "Punchy, relatable problem or upbeat greeting highlighting entrepreneurial grit."
+  },
+  "messaging_pillars": [
+    "Empowering small businesses to grow on their own terms",
+    "Making marketing joyful, accessible, and human-centric",
+    "Automations that feel personal, not robotic"
+  ],
+  "style_rules": [
+    "Speak human to human; avoid corporate jargon",
+    "Keep sentences under 20 words for breezy reading",
+    "Celebrate customer milestones with genuine warmth",
+    "Never refer to audience as cold 'users'; call them 'customers'"
+  ]
+}

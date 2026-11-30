@@ -1,12 +1,13 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   ShieldCheck, Loader2, Sparkles, AlertTriangle, CheckCircle,
   Info, Copy, Trash2, Clipboard, History, ChevronDown, Check,
-  Building2, ArrowRight, Zap, RefreshCw,
+  Building2, ArrowRight, Zap, RefreshCw, Send,
 } from 'lucide-react';
 import { cn, getScoreColor, getScoreLabel } from '@/lib/utils';
-import { apiPost, apiGet } from '@/lib/api';
+import { apiPost, apiGet, apiPut, apiPatch } from '@/lib/api';
 import { useBrand } from '@/context/BrandContext';
 
 interface Issue {
@@ -27,24 +28,26 @@ interface ConsistencyReportData {
 }
 
 const severityColor = {
-  high:   'bg-danger-500/10 text-danger-600 border-danger-500/20',
+  high: 'bg-danger-500/10 text-danger-600 border-danger-500/20',
   medium: 'bg-warning-500/10 text-warning-600 border-warning-500/20',
-  low:    'bg-blue-500/10 text-blue-600 border-blue-500/20',
+  low: 'bg-blue-500/10 text-blue-600 border-blue-500/20',
 };
 
 const platforms = [
   { id: 'INSTAGRAM', label: 'Instagram' },
-  { id: 'LINKEDIN',  label: 'LinkedIn' },
-  { id: 'TWITTER',   label: 'X / Twitter' },
-  { id: 'EMAIL',     label: 'Email' },
-  { id: 'BLOG',      label: 'Blog' },
+  { id: 'LINKEDIN', label: 'LinkedIn' },
+  { id: 'TWITTER', label: 'X / Twitter' },
+  { id: 'EMAIL', label: 'Email' },
+  { id: 'BLOG', label: 'Blog' },
   { id: 'ECOMMERCE', label: 'E-commerce' },
 ];
 
 export function ConsistencyCheckerPage() {
+  const navigate = useNavigate();
   const { brands, activeBrand, switchBrand } = useBrand();
 
   const [content, setContent] = useState('');
+  const [activeContentId, setActiveContentId] = useState<string | null>(null);
   const [selectedPlatform, setSelectedPlatform] = useState('INSTAGRAM');
   const [checking, setChecking] = useState(false);
   const [report, setReport] = useState<ConsistencyReportData | null>(null);
@@ -52,6 +55,14 @@ export function ConsistencyCheckerPage() {
   const [improved, setImproved] = useState('');
   const [copied, setCopied] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [syncStatus, setSyncStatus] = useState<string | null>(null);
+  const [scoreImprovement, setScoreImprovement] = useState<{
+    from: number;
+    to: number;
+    contentId?: string | null;
+  } | null>(null);
+  const [directSubmitting, setDirectSubmitting] = useState(false);
+  const [directSubmitted, setDirectSubmitted] = useState(false);
 
   // Past content modal
   const [showHistoryModal, setShowHistoryModal] = useState(false);
@@ -59,6 +70,53 @@ export function ConsistencyCheckerPage() {
   const [loadingHistory, setLoadingHistory] = useState(false);
 
   const activeBrandName = activeBrand?.name || 'Active Brand';
+
+  // Load active draft from Writer Editor on initial mount if available (scoped strictly to active brand)
+  useEffect(() => {
+    try {
+      const draftStr = localStorage.getItem('brandvoice_active_draft');
+      if (draftStr) {
+        const draft = JSON.parse(draftStr);
+        if (draft.content && !content) {
+          if (!draft.brandId || !activeBrand || draft.brandId === activeBrand.id) {
+            setContent(draft.content);
+            if (draft.contentId) setActiveContentId(draft.contentId);
+            if (draft.platform) setSelectedPlatform(draft.platform);
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Could not read active draft:', e);
+    }
+  }, [activeBrand]);
+
+  // When active brand switches, reset state and load incoming brand's draft
+  const prevCheckerBrandId = useRef<string | null>(activeBrand?.id || null);
+  useEffect(() => {
+    if (activeBrand && prevCheckerBrandId.current && prevCheckerBrandId.current !== activeBrand.id) {
+      prevCheckerBrandId.current = activeBrand.id;
+      setReport(null);
+      setImproved('');
+      setSyncStatus(null);
+      try {
+        const draftStr = localStorage.getItem('brandvoice_active_draft');
+        if (draftStr) {
+          const draft = JSON.parse(draftStr);
+          if (draft.brandId === activeBrand.id && draft.content) {
+            setContent(draft.content);
+            setActiveContentId(draft.contentId || null);
+            if (draft.platform) setSelectedPlatform(draft.platform);
+            return;
+          }
+        }
+      } catch (e) { }
+      // Incoming brand has no active draft -> reset cleanly so previous brand's text never leaks!
+      setContent('');
+      setActiveContentId(null);
+    } else if (activeBrand) {
+      prevCheckerBrandId.current = activeBrand.id;
+    }
+  }, [activeBrand?.id]);
 
   // Fetch past generated content when opening modal
   const openHistoryModal = async () => {
@@ -79,11 +137,14 @@ export function ConsistencyCheckerPage() {
     }
   };
 
-  const handleSelectPastContent = (itemContent: string) => {
-    setContent(itemContent);
+  const handleSelectPastContent = (item: any) => {
+    setContent(item.content);
+    setActiveContentId(item.id || null);
+    if (item.platform) setSelectedPlatform(item.platform);
     setShowHistoryModal(false);
     setReport(null);
     setImproved('');
+    setSyncStatus(null);
   };
 
   const handlePaste = async () => {
@@ -129,14 +190,111 @@ export function ConsistencyCheckerPage() {
     if (!content.trim() || !report) return;
     setImproving(true);
     setErrorMsg(null);
+    setSyncStatus(null);
 
     try {
+      const currentScore = report.overallScore;
+
+      // 1. Generate candidate revision using consistency improve engine
       const res: any = await apiPost('/consistency/improve', {
         content,
         report,
         brandId: activeBrand?.id,
       });
-      setImproved(res.improvedContent);
+
+      const candidateContent = res?.improvedContent;
+      if (!candidateContent) {
+        throw new Error('Could not generate improved content.');
+      }
+
+      // 2. Audit the candidate revision to measure its actual consistency score
+      const newReport: any = await apiPost('/consistency/check', {
+        content: candidateContent,
+        brandId: activeBrand?.id,
+        platform: selectedPlatform,
+      });
+
+      const newScore = newReport?.overallScore ?? 0;
+
+      // 3. Conditional auto-replacement based on score improvement
+      if (newScore > currentScore) {
+        // Score improved: Automatically replace content and save
+        setContent(candidateContent);
+        setReport(newReport);
+        setImproved('');
+
+        // Record improvement info for return navigation and banner
+        setScoreImprovement({
+          from: currentScore,
+          to: newScore,
+          contentId: activeContentId,
+        });
+        setDirectSubmitted(false);
+
+        // Fetch existing studio state to preserve topic, audience, etc.
+        let existingState: any = {};
+        try {
+          if (activeBrand?.id) {
+            const raw = localStorage.getItem(`brandvoice_studio_state_${activeBrand.id}`);
+            if (raw) existingState = JSON.parse(raw);
+          }
+        } catch (e) {}
+
+        // Persist to localStorage active draft and studio state
+        const updatedDraft = {
+          ...existingState,
+          contentId: activeContentId,
+          content: candidateContent,
+          generated: candidateContent,
+          platform: selectedPlatform,
+          brandId: activeBrand?.id,
+          score: newScore,
+          fromImprovement: true,
+          submissionStatus: 'idle',
+          submissionMessage: null,
+          updatedAt: Date.now(),
+        };
+        localStorage.setItem('brandvoice_active_draft', JSON.stringify(updatedDraft));
+        localStorage.setItem('brandvoice_studio_persistent_state', JSON.stringify(updatedDraft));
+        if (activeBrand?.id) {
+          localStorage.setItem(`brandvoice_studio_state_${activeBrand.id}`, JSON.stringify(updatedDraft));
+        }
+
+        // Broadcast real-time synchronization to Writer Editor
+        window.dispatchEvent(
+          new CustomEvent('brandvoice-content-synced', {
+            detail: {
+              contentId: activeContentId,
+              content: candidateContent,
+              platform: selectedPlatform,
+              brandId: activeBrand?.id,
+              score: newScore,
+              fromImprovement: true,
+            },
+          })
+        );
+
+        // Immediately save to database if tracked
+        if (activeContentId) {
+          try {
+            await apiPut(`/content/${activeContentId}`, { content: candidateContent });
+            setSyncStatus(`✓ Consistency score improved from ${currentScore}% to ${newScore}%! Automatically replaced existing content and saved.`);
+          } catch (err: any) {
+            console.error('Failed to save to backend:', err);
+            setSyncStatus(`✓ Consistency score improved from ${currentScore}% to ${newScore}%! Automatically replaced in editor.`);
+          }
+        } else {
+          setSyncStatus(`✓ Consistency score improved from ${currentScore}% to ${newScore}%! Automatically replaced in editor.`);
+        }
+      } else {
+        // Score decreased or did not improve: keep original content completely unchanged!
+        setImproved('');
+        setSyncStatus(null);
+        setScoreImprovement(null);
+        setErrorMsg(
+          `AI revision scored ${newScore}% (current score is ${currentScore}%). Original content was preserved unchanged to protect brand consistency.`
+        );
+      }
     } catch (err: any) {
       console.error('Improvement failed:', err);
       setErrorMsg(err.message || 'Could not improve content.');
@@ -145,17 +303,122 @@ export function ConsistencyCheckerPage() {
     }
   };
 
-  const handleAcceptImprovement = () => {
-    setContent(improved);
+  const handleAcceptImprovement = async () => {
+    const newContent = improved;
+    setContent(newContent);
     setImproved('');
-    // re-run check on improved content
-    apiPost('/consistency/check', {
-      content: improved,
-      brandId: activeBrand?.id,
+    setSyncStatus('Saving changes and synchronizing with Writer Editor…');
+
+    const oldScore = report?.overallScore || 0;
+
+    let existingState: any = {};
+    try {
+      if (activeBrand?.id) {
+        const raw = localStorage.getItem(`brandvoice_studio_state_${activeBrand.id}`);
+        if (raw) existingState = JSON.parse(raw);
+      }
+    } catch (e) {}
+
+    // 1. Immediately update localStorage active draft
+    const updatedDraft = {
+      ...existingState,
+      contentId: activeContentId,
+      content: newContent,
+      generated: newContent,
       platform: selectedPlatform,
-    })
-      .then((res: any) => setReport(res))
-      .catch(() => {});
+      brandId: activeBrand?.id,
+      fromImprovement: true,
+      submissionStatus: 'idle',
+      submissionMessage: null,
+      updatedAt: Date.now(),
+    };
+    localStorage.setItem('brandvoice_active_draft', JSON.stringify(updatedDraft));
+    if (activeBrand?.id) {
+      localStorage.setItem(`brandvoice_studio_state_${activeBrand.id}`, JSON.stringify(updatedDraft));
+    }
+
+    // 2. Broadcast custom synchronization event to Writer Editor in real time
+    window.dispatchEvent(
+      new CustomEvent('brandvoice-content-synced', {
+        detail: {
+          contentId: activeContentId,
+          content: newContent,
+          platform: selectedPlatform,
+          brandId: activeBrand?.id,
+          fromImprovement: true,
+        },
+      })
+    );
+
+    // 3. Immediately save changes to backend database if contentId is tracked
+    if (activeContentId) {
+      try {
+        await apiPut(`/content/${activeContentId}`, { content: newContent });
+        setSyncStatus('✓ Saved to database and synchronized with Writer Editor!');
+      } catch (err: any) {
+        console.error('Failed to save content update to backend:', err);
+        setSyncStatus('✓ Synchronized with Writer Editor!');
+      }
+    } else {
+      setSyncStatus('✓ Synchronized with Writer Editor!');
+    }
+
+    // 4. Re-run check on improved content to show new score
+    try {
+      const res: any = await apiPost('/consistency/check', {
+        content: newContent,
+        brandId: activeBrand?.id,
+        platform: selectedPlatform,
+      });
+      setReport(res);
+      const newScore = res?.overallScore ?? 0;
+      if (newScore > oldScore) {
+        setScoreImprovement({
+          from: oldScore,
+          to: newScore,
+          contentId: activeContentId,
+        });
+        setDirectSubmitted(false);
+        const updatedWithScore = {
+          ...updatedDraft,
+          score: newScore,
+        };
+        localStorage.setItem('brandvoice_active_draft', JSON.stringify(updatedWithScore));
+        if (activeBrand?.id) {
+          localStorage.setItem(`brandvoice_studio_state_${activeBrand.id}`, JSON.stringify(updatedWithScore));
+        }
+      }
+    } catch (e) { }
+  };
+
+  const handleDirectSubmitToAdmin = async () => {
+    if (!content.trim()) return;
+    setDirectSubmitting(true);
+    setErrorMsg(null);
+    try {
+      let targetId = activeContentId;
+      if (!targetId) {
+        const createRes: any = await apiPost('/content', {
+          brandId: activeBrand?.id,
+          platform: selectedPlatform,
+          topic: 'Improved Content from Consistency Checker',
+          content: content,
+          status: 'IN_REVIEW',
+          consistencyScore: report?.overallScore ?? 95,
+        });
+        targetId = createRes?.id;
+        if (targetId) setActiveContentId(targetId);
+      } else {
+        await apiPatch(`/content/${targetId}/status`, { status: 'IN_REVIEW' });
+      }
+      setDirectSubmitted(true);
+      setSyncStatus('✓ Successfully submitted to Admin for review!');
+    } catch (err: any) {
+      console.error('Direct submission failed:', err);
+      setErrorMsg(err.message || 'Failed to submit to Admin.');
+    } finally {
+      setDirectSubmitting(false);
+    }
   };
 
   const loadSampleCompliant = () => {
@@ -175,11 +438,11 @@ export function ConsistencyCheckerPage() {
 
   const scores = report
     ? [
-        { label: 'Tone Adherence',     score: report.toneScore,             weight: '35%' },
-        { label: 'Vocabulary Alignment', score: report.vocabularyScore,     weight: '25%' },
-        { label: 'Writing Style',      score: report.writingStyleScore,     weight: '25%' },
-        { label: 'Content Structure',  score: report.sentenceStructureScore, weight: '15%' },
-      ]
+      { label: 'Tone Adherence', score: report.toneScore, weight: '35%' },
+      { label: 'Vocabulary Alignment', score: report.vocabularyScore, weight: '25%' },
+      { label: 'Writing Style', score: report.writingStyleScore, weight: '25%' },
+      { label: 'Content Structure', score: report.sentenceStructureScore, weight: '15%' },
+    ]
     : [];
 
   return (
@@ -313,6 +576,90 @@ export function ConsistencyCheckerPage() {
               <p className="text-xs text-danger-500 bg-danger-500/10 p-2.5 rounded-xl border border-danger-500/20">
                 {errorMsg}
               </p>
+            )}
+
+            {/* Score Improvement & Return to Content Studio / Direct Submit Banner */}
+            {scoreImprovement && (
+              <motion.div
+                initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                className="p-4 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-brand-500/15 border-2 border-emerald-500/40 text-foreground text-xs space-y-3 shadow-md"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500 text-white shrink-0 mt-0.5 shadow-xs">
+                      <Sparkles className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-bold text-sm text-foreground">Consistency Score Increased!</span>
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                          {scoreImprovement.from}% → {scoreImprovement.to}% (+{scoreImprovement.to - scoreImprovement.from}%)
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                        Your copy was upgraded to the higher-scoring version. Return to Content Studio to review and submit to Admin, or submit directly for review with one click!
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setScoreImprovement(null)}
+                    className="text-xs text-muted-foreground hover:text-foreground p-1 rounded-md"
+                    title="Dismiss"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/studio?fromImprove=true')}
+                    className="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold transition-all shadow-brand flex items-center justify-center gap-1.5 cursor-pointer active:scale-98"
+                  >
+                    <span>✍️ Return to Content Studio to Submit to Admin</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={directSubmitting || directSubmitted}
+                    onClick={handleDirectSubmitToAdmin}
+                    className="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-1.5 cursor-pointer active:scale-98"
+                  >
+                    {directSubmitting ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : directSubmitted ? (
+                      <Check className="w-3.5 h-3.5" />
+                    ) : (
+                      <Send className="w-3.5 h-3.5" />
+                    )}
+                    <span>{directSubmitted ? 'Submitted to Admin ✓' : 'Submit Directly to Admin'}</span>
+                  </button>
+                </div>
+              </motion.div>
+            )}
+
+            {syncStatus && !scoreImprovement && (
+              <motion.div
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="p-3.5 rounded-xl bg-success-500/10 border border-success-500/30 text-success-600 text-xs font-semibold flex items-center justify-between gap-3 shadow-xs"
+              >
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="w-4 h-4 text-success-500 shrink-0" />
+                  <span>{syncStatus}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/studio')}
+                  className="px-3 py-1.5 rounded-lg bg-success-500 hover:bg-success-600 text-white text-xs font-bold transition-colors flex items-center gap-1 shrink-0 cursor-pointer shadow-sm"
+                >
+                  <span>Open Writer Editor</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </motion.div>
             )}
 
             {/* Footer with Character Count & Check Button */}
@@ -555,7 +902,7 @@ export function ConsistencyCheckerPage() {
                   pastContents.map((item) => (
                     <div
                       key={item.id}
-                      onClick={() => handleSelectPastContent(item.content)}
+                      onClick={() => handleSelectPastContent(item)}
                       className="p-3 rounded-xl border border-border bg-background hover:bg-muted/70 cursor-pointer transition-colors space-y-1"
                     >
                       <div className="flex items-center justify-between text-[11px]">

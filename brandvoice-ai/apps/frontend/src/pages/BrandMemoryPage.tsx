@@ -79,8 +79,8 @@ export function BrandMemoryPage() {
     { key: 'Writing Principles', value: guideline?.writingPrinciples || 'Lead with value. Punchy active voice.' },
     { key: 'Preferred Vocabulary', value: guideline?.preferredVocabulary?.join(', ') || 'empower, streamline, scale' },
     { key: 'Prohibited Vocabulary', value: guideline?.prohibitedVocabulary?.join(', ') || 'cheap, basic, just' },
-    { key: 'Formality', value: preferences?.formality || 'Semi-formal' },
-    { key: 'Emoji Usage', value: preferences?.emojiUsage || 'Minimal' },
+    { key: 'Professionalism Rating', value: preferences?.professional != null ? `${preferences.professional}%` : '65%' },
+    { key: 'Friendliness Rating', value: preferences?.friendly != null ? `${preferences.friendly}%` : '70%' },
   ];
 
   const displayItems = activeTab === 'Search' ? searchResults : records;

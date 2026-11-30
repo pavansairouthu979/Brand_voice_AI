@@ -30,7 +30,7 @@ export class EmbeddingService {
   async getEmbedding(text: string): Promise<number[]> {
     const input = text.slice(0, 8000);
     const openaiKey = usableKey(process.env.OPENAI_API_KEY);
-    const geminiKey = usableKey(process.env.GOOGLE_AI_API_KEY);
+    const geminiKey = usableKey(process.env.GOOGLE_AI_API_KEY) || usableKey(process.env.GEMINI_API_KEY);
 
     if (openaiKey) {
       try {

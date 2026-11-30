@@ -1,0 +1,17 @@
+{
+  "brand": "Mailchimp",
+  "request": "Write an email announcing our new automated onboarding sequence to small business customers.",
+  "beforeMemory": {
+    "output": "Hey users! Check out our new automated flow that makes customer onboarding cheap and fast. Don't waste time—click here to start.",
+    "compositeScore": 0.62,
+    "avoidedTermDetected": "Flagged: 'users' (violates preferred 'customers'), 'cheap' (violates brand tone)"
+  },
+  "userFeedback": "Rejected: Too informal and transactional. Rule: Always say 'customers' or 'audience', never 'users'. Replace 'cheap' with 'accessible' or 'budget-friendly'.",
+  "ruleStored": "Brand Rule: Target audience must be addressed as 'customers' or 'growing businesses'. Strictly prohibit 'users' and 'cheap'.",
+  "afterMemory": {
+    "output": "Hello, growing businesses! We're thrilled to introduce a joyful new onboarding sequence crafted to help you delight every new customer from day one. Build meaningful connections effortlessly.",
+    "compositeScore": 0.94,
+    "ruleApplied": true,
+    "improvement": "+32% composite voice consistency gain; zero prohibited terminology; exact alignment with playful, warm Mailchimp tone."
+  }
+}

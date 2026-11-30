@@ -26,6 +26,18 @@ export function ContentLibraryPage() {
   const navigate = useNavigate();
   const { brands, activeBrand } = useBrand();
 
+  const [userRole, setUserRole] = useState<'ADMIN' | 'WRITER'>(() => {
+    return (localStorage.getItem('brandvoice-role') as 'ADMIN' | 'WRITER') || 'ADMIN';
+  });
+
+  useEffect(() => {
+    const handleRole = (e: any) => {
+      setUserRole(e.detail?.role || (localStorage.getItem('brandvoice-role') as 'ADMIN' | 'WRITER') || 'ADMIN');
+    };
+    window.addEventListener('role-change', handleRole);
+    return () => window.removeEventListener('role-change', handleRole);
+  }, []);
+
   const [contentList, setContentList] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
@@ -37,6 +49,8 @@ export function ContentLibraryPage() {
   const [editingContent, setEditingContent] = useState('');
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [showRejectInput, setShowRejectInput] = useState(false);
 
   const handleEdit = () => {
     if (!selectedItem) return;
@@ -107,16 +121,23 @@ export function ContentLibraryPage() {
   };
 
   useEffect(() => {
+    // When brand changes, close detail pane so old brand content details do not persist
+    setSelectedItem(null);
+    setIsEditing(false);
+    setEditingContent('');
+    setShowRejectInput(false);
     fetchContent();
   }, [selectedBrandFilter, activeBrand?.id]);
 
-  const handleUpdateStatus = async (id: string, newStatus: string) => {
+  const handleUpdateStatus = async (id: string, newStatus: string, reason?: string) => {
     try {
-      await apiPatch(`/content/${id}/status`, { status: newStatus });
+      await apiPatch(`/content/${id}/status`, { status: newStatus, reason });
       fetchContent();
       if (selectedItem?.id === id) {
         setSelectedItem({ ...selectedItem, status: newStatus });
       }
+      setShowRejectInput(false);
+      setRejectionReason('');
     } catch (e: any) {
       console.error('Update status failed:', e);
     }
@@ -137,6 +158,10 @@ export function ContentLibraryPage() {
       (c.content || '').toLowerCase().includes(search.toLowerCase());
     return matchStatus && matchPlatform && matchSearch;
   });
+
+  const pendingReviewCount = contentList.filter(
+    (c) => c.status === 'IN_REVIEW' || c.status === 'GENERATED'
+  ).length;
 
   return (
     <div className="p-6 space-y-5 max-w-screen-xl mx-auto">
@@ -194,6 +219,38 @@ export function ContentLibraryPage() {
           </div>
         </div>
       </motion.div>
+
+      {/* ── Admin Approval Queue Banner ────────────────────────────────────── */}
+      {pendingReviewCount > 0 && userRole === 'ADMIN' && (
+        <motion.div
+          initial={{ opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="p-4 rounded-2xl bg-gradient-to-r from-brand-500/15 via-blue-500/10 to-card border border-brand-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-brand-500/20 text-brand-500 flex items-center justify-center font-bold text-lg shadow-sm shrink-0">
+              👑
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                <span>Admin Editorial Review Queue</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-500 border border-amber-500/30">
+                  {pendingReviewCount} Action Needed
+                </span>
+              </h3>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Marketing copy submitted by team writers is waiting for your approval before being saved to Brand Memory.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => setStatusFilter(statusFilter === 'IN_REVIEW' ? 'All' : 'IN_REVIEW')}
+            className="px-3.5 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold shadow-brand transition-colors shrink-0 self-start sm:self-auto"
+          >
+            {statusFilter === 'IN_REVIEW' ? 'Show All Content' : `Filter Pending Submissions (${pendingReviewCount})`}
+          </button>
+        </motion.div>
+      )}
 
       {/* ── Filters Bar ─────────────────────────────────────────────────────── */}
       <motion.div
@@ -459,50 +516,91 @@ export function ContentLibraryPage() {
               ) : null}
 
               {/* Actions */}
-              <div className="flex flex-wrap gap-2 justify-end pt-3 border-t border-border">
-                <button
-                  onClick={() => handleCopyText(selectedItem.content, selectedItem.id)}
-                  className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-border hover:bg-accent transition-colors"
-                >
-                  {copiedId === selectedItem.id ? <Check className="w-3.5 h-3.5 text-success-500" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedId === selectedItem.id ? 'Copied!' : 'Copy'}
-                </button>
-                {!isEditing && (
+              <div className="flex flex-col gap-3 pt-3 border-t border-border">
+                {showRejectInput && (
+                  <div className="p-3 rounded-xl bg-danger-500/10 border border-danger-500/30 space-y-2">
+                    <p className="text-xs font-bold text-danger-400">Specify Rejection Reason (saved to Brand Memory as an editorial rule):</p>
+                    <input
+                      type="text"
+                      value={rejectionReason}
+                      onChange={(e) => setRejectionReason(e.target.value)}
+                      placeholder="e.g. Say 'customers', never 'users'. Avoid salesy tone."
+                      className="w-full px-3 py-1.5 rounded-lg border border-border bg-background text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-danger-500"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <button
+                        onClick={() => setShowRejectInput(false)}
+                        className="px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={() => handleUpdateStatus(selectedItem.id, 'REJECTED', rejectionReason)}
+                        className="px-3 py-1 text-xs font-semibold rounded-lg bg-danger-500 text-white hover:bg-danger-600 shadow-sm"
+                      >
+                        Confirm Rejection Rule
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2 justify-end items-center">
                   <button
-                    onClick={handleEdit}
+                    onClick={() => handleCopyText(selectedItem.content, selectedItem.id)}
                     className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-border hover:bg-accent transition-colors"
                   >
-                    <RefreshCw className="w-3.5 h-3.5" /> Edit
+                    {copiedId === selectedItem.id ? <Check className="w-3.5 h-3.5 text-success-500" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedId === selectedItem.id ? 'Copied!' : 'Copy'}
                   </button>
-                )}
-                {selectedItem.status !== 'REJECTED' && (
+                  {!isEditing && (
+                    <button
+                      onClick={handleEdit}
+                      className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-border hover:bg-accent transition-colors"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" /> Edit
+                    </button>
+                  )}
                   <button
-                    onClick={() => handleUpdateStatus(selectedItem.id, 'REJECTED')}
+                    onClick={() => handleDelete(selectedItem.id)}
                     className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-danger-500/30 text-danger-500 hover:bg-danger-500/10 transition-colors"
                   >
-                    <XCircle className="w-3.5 h-3.5" /> Reject
+                    Delete
                   </button>
-                )}
-                <button
-                  onClick={() => handleDelete(selectedItem.id)}
-                  className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-danger-500/30 text-danger-500 hover:bg-danger-500/10 transition-colors"
-                >
-                  Delete
-                </button>
-                {selectedItem.status !== 'APPROVED' && (
+
+                  {userRole === 'ADMIN' ? (
+                    <>
+                      {selectedItem.status !== 'REJECTED' && (
+                        <button
+                          onClick={() => setShowRejectInput(!showRejectInput)}
+                          className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-danger-500/30 text-danger-500 hover:bg-danger-500/10 transition-colors"
+                        >
+                          <XCircle className="w-3.5 h-3.5" /> Reject with Rule
+                        </button>
+                      )}
+                      {selectedItem.status !== 'APPROVED' && (
+                        <button
+                          onClick={() => handleUpdateStatus(selectedItem.id, 'APPROVED')}
+                          className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-success-500 text-white hover:bg-success-600 transition-colors shadow-sm"
+                        >
+                          <CheckCircle className="w-3.5 h-3.5" /> Approve & Save to Memory
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    selectedItem.status === 'IN_REVIEW' && (
+                      <span className="text-xs px-3 py-1.5 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/30 font-semibold flex items-center gap-1.5">
+                        <span>⏳</span> Pending Admin Approval
+                      </span>
+                    )
+                  )}
+
                   <button
-                    onClick={() => handleUpdateStatus(selectedItem.id, 'APPROVED')}
-                    className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl bg-success-500 text-white hover:bg-success-600 transition-colors shadow-sm"
+                    onClick={() => { setSelectedItem(null); setShowRejectInput(false); }}
+                    className="px-4 py-2 text-xs font-semibold rounded-xl bg-brand-500 text-white hover:bg-brand-600 transition-colors shadow-brand"
                   >
-                    <CheckCircle className="w-3.5 h-3.5" /> Approve
+                    Done
                   </button>
-                )}
-                <button
-                  onClick={() => setSelectedItem(null)}
-                  className="px-4 py-2 text-xs font-semibold rounded-xl bg-brand-500 text-white hover:bg-brand-600 transition-colors shadow-brand"
-                >
-                  Done
-                </button>
+                </div>
               </div>
             </motion.div>
           </div>

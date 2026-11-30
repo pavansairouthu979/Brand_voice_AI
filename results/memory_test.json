@@ -1,0 +1,14 @@
+{
+  "brand": "Mailchimp",
+  "scenario": "Elimination of prohibited vocabulary via human-in-the-loop memory feedback",
+  "before_memory": {
+    "output": "Hey users! Try our cheap automated email flow to save time and blast emails.",
+    "composite_score": 0.57,
+    "feedback": "Rejected: Too transactional. Rule: Say 'customers' not 'users'. Replace 'cheap' with 'accessible'."
+  },
+  "after_memory": {
+    "output": "**Subject:** Spark effortless conversations with our new automated email tool \ud83d\ude80  \n\nHey there, growing business champion,  \n\nWe\u2019re thrilled to introduce a tool that lets your inbox work while you focus on what you love.  \n\n- **Set\u2011and\u2011forget campaigns** \u2013 schedule emails once, watch them delight customers day after day.  \n- **Personalized touches at scale** \u2013 each message feels hand\u2011crafted, sparking genuine connections.  \n- **Real\u2011time insights** \u2013 see opens, clicks, and smiles, then fine\u2011tune for even brighter results.  \n\nReady to let your emails do the heavy lifting?  \n\n**Start automating today \u2192 https://mailchimp.com/automate**  \n\nHere\u2019s to more time, more spark, and more happy customers,  \n\nThe Mailchimp Team",
+    "composite_score": 0.92,
+    "applied_rule": "Replaced 'users' and 'cheap' with warm customer-centric language"
+  }
+}

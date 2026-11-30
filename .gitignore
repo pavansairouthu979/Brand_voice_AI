@@ -1,0 +1,107 @@
+# ==============================================================================
+# BrandVoiceAI - Comprehensive .gitignore
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. Environment Variables & Secrets (CRITICAL - Never commit API keys)
+# ------------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.env
+*.env.*
+brandvoice-ai/.env
+brandvoice-ai/apps/backend/.env
+brandvoice-ai/apps/frontend/.env
+
+# ------------------------------------------------------------------------------
+# 2. Node.js & Monorepo Dependencies / Builds
+# ------------------------------------------------------------------------------
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+build/
+**/build/
+out/
+.turbo/
+**/tsconfig.tsbuildinfo
+
+# Package manager logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ------------------------------------------------------------------------------
+# 3. Python Bytecode, Caches & Virtual Environments
+# ------------------------------------------------------------------------------
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+ENV/
+env.bak/
+venv.bak/
+pip-log.txt
+pip-delete-this-directory.txt
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+
+# ------------------------------------------------------------------------------
+# 4. Local Application Caches & Temporary Storage
+# ------------------------------------------------------------------------------
+.cache/
+**/.cache/
+firecrawl_cache/
+llm_cache/
+
+# ------------------------------------------------------------------------------
+# 5. Databases & Persistence Stores
+# ------------------------------------------------------------------------------
+*.db
+*.sqlite
+*.sqlite3
+memory_store/*.db
+postgres_data/
+redis_data/
+
+# ------------------------------------------------------------------------------
+# 6. Report Generation Working Artifacts & Temporary Files
+# ------------------------------------------------------------------------------
+.work/
+**/.work/
+report/.work/
+*.tmp
+*.temp
+*.zip
+
+# ------------------------------------------------------------------------------
+# 7. Operating System & Editor Files
+# ------------------------------------------------------------------------------
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

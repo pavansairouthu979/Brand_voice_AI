@@ -5,6 +5,8 @@ import { authenticate } from '../middleware/auth';
 const router: Router = Router();
 
 router.post('/generate', authenticate, (req, res, next) => contentController.generate(req, res, next));
+router.post('/transform', authenticate, (req, res, next) => contentController.transform(req, res, next));
+router.post('/', authenticate, (req, res, next) => contentController.create(req, res, next));
 router.get('/', authenticate, (req, res, next) => contentController.list(req, res, next));
 router.get('/:id/versions', authenticate, (req, res, next) => contentController.versions(req, res, next));
 router.get('/:id', authenticate, (req, res, next) => contentController.getById(req, res, next));

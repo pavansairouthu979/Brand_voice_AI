@@ -2,6 +2,7 @@ import { Response, NextFunction } from 'express';
 import { prisma } from '../lib/prisma';
 import { embeddingService } from '../services/embedding.service';
 import { langGraphService } from '../services/langgraph.service';
+import { aiService } from '../services/ai.service';
 import { ValidationError, NotFoundError } from '../middleware/errorHandler';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { logger } from '../lib/logger';
@@ -17,6 +18,7 @@ export class ContentController {
         brandId,
         platform = 'INSTAGRAM',
         contentType = 'POST',
+        contentLength = 'comprehensive',
         topic,
         productDescription,
         campaign,
@@ -50,6 +52,8 @@ export class ContentController {
       const workflow = await langGraphService.generateContent(
         {
           platform,
+          contentType,
+          contentLength,
           tone,
           topic: topic.trim(),
           productDescription: productDescription ? String(productDescription).trim() : undefined,
@@ -133,6 +137,7 @@ export class ContentController {
         success: true,
         data: {
           id: contentRecord.id,
+          status: contentRecord.status,
           content: aiResult.content,
           headline: aiResult.headline,
           mainCaption: aiResult.mainCaption,
@@ -154,6 +159,60 @@ export class ContentController {
             workflowStage: workflow.stage,
           },
         },
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Create content record directly (e.g. manual submission or decoupled post)
+   */
+  async create(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const {
+        brandId,
+        platform = 'INSTAGRAM',
+        contentType = 'POST',
+        topic,
+        title,
+        content,
+        status = 'DRAFT',
+        consistencyScore = 85,
+        campaignId,
+      } = req.body;
+
+      if (!content || !content.trim()) {
+        throw new ValidationError('Content is required');
+      }
+
+      const brandIds = await getOrganizationBrandIds(req.user?.organizationId);
+      const targetBrandId = brandId || brandIds[0];
+      if (!targetBrandId) {
+        throw new ValidationError('Create a brand profile before saving content');
+      }
+      await assertBrandAccess(req.user?.organizationId, targetBrandId);
+
+      const contentRecord = await prisma.content.create({
+        data: {
+          brandId: targetBrandId,
+          platform: platform as any,
+          contentType: contentType as any,
+          title: (title || topic || `${platform} Post`).trim().slice(0, 100),
+          content: content.trim(),
+          status: status as any,
+          consistencyScore: Number(consistencyScore) || 85,
+          campaignId: campaignId || null,
+          metadata: {
+            origin: 'manual_submission',
+            savedAt: new Date().toISOString(),
+          },
+        },
+      });
+
+      res.status(201).json({
+        success: true,
+        data: contentRecord,
       });
     } catch (error) {
       next(error);
@@ -330,6 +389,44 @@ export class ContentController {
     try {
       const content = await this.ownedContent(req, req.params.id, { versions: true });
       res.json({ success: true, data: (content as any).versions });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * Refine or transform content (expand, simplify, change_tone, change_length)
+   */
+  async transform(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { content, action, targetTone, targetLength, brandId, topic } = req.body;
+      if (!content || !content.trim()) {
+        throw new ValidationError('Content is required to transform');
+      }
+      if (!action || !['expand', 'simplify', 'change_tone', 'change_length'].includes(action)) {
+        throw new ValidationError('Valid action (expand, simplify, change_tone, change_length) is required');
+      }
+
+      let brandName = 'Brand';
+      if (brandId) {
+        const brand = await prisma.brand.findUnique({ where: { id: brandId } });
+        if (brand) brandName = brand.name;
+      }
+
+      const transformed = await aiService.transformContent(content, action, {
+        targetTone,
+        targetLength,
+        brandName,
+        topic,
+      });
+
+      res.json({
+        success: true,
+        data: {
+          content: transformed,
+          action,
+        },
+      });
     } catch (error) {
       next(error);
     }

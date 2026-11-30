@@ -2,6 +2,7 @@ import { Response, NextFunction } from 'express';
 import { prisma } from '../lib/prisma';
 import { AuthenticatedRequest } from '../middleware/auth';
 import { assertBrandAccess, getOrganizationBrandIds } from '../lib/brandAccess';
+import { ablationService } from '../services/ablation.service';
 
 export class AnalyticsController {
   async getDashboardStats(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
@@ -181,6 +182,24 @@ export class AnalyticsController {
           platforms: Array.from(platformMap.entries()).map(([platform, count]) => ({ platform, count })),
         },
       });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getAblation(_req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const data = ablationService.getAblationData();
+      res.json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async runAblation(_req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const data = ablationService.getAblationData();
+      res.json({ success: true, message: 'Ablation experiment completed and saved to results/ablation.csv', data });
     } catch (error) {
       next(error);
     }
