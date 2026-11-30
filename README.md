@@ -57,6 +57,14 @@ pnpm dev
 - **Backend API:** [http://localhost:5000](http://localhost:5000) (Health check: `http://localhost:5000/health`)
 - **Demo Credentials:** `demo@brandvoice.ai` / `password123`
 
+> [!IMPORTANT]
+> **Keep the Terminal Running!**
+> Do not close the terminal or press `Ctrl + C` while using the app. The local website (`http://localhost:5173`) only stays live while `pnpm dev` is running in your terminal. Closing the terminal or window will shut down the server and show browser error: *"This site can't be reached" (ERR_CONNECTION_REFUSED)*.
+
+> [!TIP]
+> **Docker Desktop Check:**
+> Open the **Docker Desktop** app on your computer before executing `pnpm docker:up`. Wait until Docker shows *"Engine running"*.
+
 ---
 
 ### Method 2: Python Streamlit Research Studio (Optional)
@@ -157,6 +165,22 @@ python scripts/run_crawl.py        # Firecrawl brand scraping
 python scripts/run_analysis.py     # NLP feature extraction
 python scripts/run_ablation.py     # Execute 64-run ablation benchmark
 ```
+
+---
+
+## 🔧 Troubleshooting & FAQs
+
+### 1. Browser shows "This site can't be reached" (`ERR_CONNECTION_REFUSED`)
+- **Cause:** The server is not actively running in your terminal.
+- **Solution:** In your terminal, navigate to `cd Brand_voice_AI/brandvoice-ai` and run `pnpm dev`. **Keep that terminal window open** while you browse the website.
+
+### 2. `failed to connect to the docker API` during `pnpm docker:up`
+- **Cause:** Docker Desktop is closed.
+- **Solution:** Open the **Docker Desktop** application from your Windows Start Menu, wait until the status indicator turns green (*"Engine running"*), and then re-run `pnpm docker:up`.
+
+### 3. Database connection errors during `pnpm db:migrate`
+- **Cause:** Database containers have not finished spinning up.
+- **Solution:** Run `pnpm docker:up` first, wait 5 seconds, and then run `pnpm db:migrate`.
 
 ---
 
