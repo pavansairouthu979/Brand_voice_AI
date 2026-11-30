@@ -7,9 +7,11 @@
 # ------------------------------------------------------------------------------
 .env
 .env.*
-!.env.example
 *.env
 *.env.*
+!.env.example
+!*.env.example
+!**/.env.example
 brandvoice-ai/.env
 brandvoice-ai/apps/backend/.env
 brandvoice-ai/apps/frontend/.env

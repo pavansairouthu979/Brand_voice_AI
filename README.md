@@ -31,17 +31,24 @@ The full-stack application provides the complete production experience with a re
 
 #### Commands:
 ```bash
-# 1. Navigate to the web application directory
-cd brandvoice-ai
+# 1. Clone the repository
+git clone https://github.com/pavansairouthu979/Brand_voice_AI.git
 
-# 2. (First-time setup only) Install dependencies & migrate database
+# 2. Navigate to the web application directory
+cd Brand_voice_AI/brandvoice-ai
+
+# 3. Install dependencies (automatically sets up apps/backend/.env)
 pnpm install
+
+# 4. Start database containers (Docker Desktop must be running)
 pnpm docker:up
+
+# 5. Initialize database & seed demo brands (Stripe & Mailchimp)
 pnpm db:generate
 pnpm db:migrate
-pnpm db:seed        # Preloads Stripe & Mailchimp brand profiles
+pnpm db:seed
 
-# 3. Launch both Frontend and Backend concurrently
+# 6. Launch both Frontend and Backend concurrently
 pnpm dev
 ```
 

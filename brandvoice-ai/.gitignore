@@ -12,9 +12,11 @@ out/
 # Environment variables & secrets
 .env
 .env.*
-!.env.example
 *.env
 *.env.*
+!.env.example
+!*.env.example
+!**/.env.example
 
 # Logs
 logs/
