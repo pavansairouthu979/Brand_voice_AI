@@ -7,7 +7,7 @@
 
 ## 🚀 Quick Start — How to Run the Application
 
-You can run **BrandVoice AI** using either the **Full-Stack Enterprise Web Application** or the **Python Streamlit Research Studio** (Optional).
+You can run **BrandVoice AI** using either the **Full-Stack Enterprise Web Application** (Recommended) or the **Python Streamlit Research Studio** (Optional).
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
